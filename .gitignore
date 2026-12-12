@@ -1,0 +1,33 @@
+# build outputs
+build/
+build-*/
+tools/rtstat/target/
+qnx/stage/
+third_party/
+run/
+*.o
+*.a
+*.so
+core
+core.*
+
+# never commit models or VM images
+*.gguf
+*.vmdk
+*.qcow2
+*.img
+*.ifs
+
+# raw per-cycle logs are large; keep summaries, histograms and plots
+results/**/*_cycles.csv
+results/**/*_answers.txt
+
+# video footage: large binaries, regenerate per video/footage/MANIFEST.md
+video/footage/*.mp4
+video/footage/*.mov
+video/footage/*.webm
+video/footage/*.cast
+
+# scratch run output and local llama.cpp checkouts
+/run*.out
+/llama.cpp/

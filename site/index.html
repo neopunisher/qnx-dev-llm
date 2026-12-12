@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>/dev/llm: an LLM that can't make a robot arm late</title>
+  <meta name="description" content="llama.cpp ported to QNX 8.0 as a resource manager at /dev/llm, running next to a 1 kHz robot-arm servo that has to meet every deadline.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#top"><span class="mono">/dev/llm</span></a>
+      <nav>
+        <a href="#problem">Problem</a>
+        <a href="#how">How it works</a>
+        <a href="#numbers">Numbers</a>
+        <a href="#demo">Demo</a>
+        <a href="#tech">Tech</a>
+        <a class="btn btn-small" href="https://github.com/CarterCole/&lt;repo&gt;">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Built for the QNX Global Hackathon · open source, MIT</p>
+        <h1>An LLM that can't make<br>a robot arm late.</h1>
+        <p class="lede">
+          <span class="mono">/dev/llm</span> puts a local language model inside a robot-arm controller as a plain
+          device file, and leaves the 1 kHz motion loop alone. llama.cpp is cross-built for QNX 8.0 and served
+          by a resource manager, while a hard real-time servo keeps its 500 µs deadline on the same machine.
+        </p>
+        <div class="term" aria-label="Example shell session">
+          <div class="term-bar"><i></i><i></i><i></i><span>qnx-llm # (target session, QNX 8.0)</span></div>
+<pre><span class="p">#</span> echo "Is joint 2 tracking?" &gt; /dev/llm ; cat /dev/llm
+<span class="o">Joint 2 is tracking its setpoint within tolerance.</span>
+<span class="p">#</span> llmcat -t "List three checks before enabling the arm"
+<span class="o">Verify the workspace is clear, confirm calibration, test the e-stop.</span>
+<span class="p">#</span> rt_servo --cpu 0 --prio 80 --duration-s 300
+<span class="o">[rt_servo] t= 60.0s cycles=60000  misses=<b>[[QNX]]</b>  max_wake=<b>[[QNX]]</b>us</span></pre>
+          <p class="term-note">Illustrative session. Model replies vary; servo figures are filled in from the QNX run.</p>
+        </div>
+        <div class="cta">
+          <a class="btn" href="#demo">Watch the demo</a>
+          <a class="btn btn-ghost" href="https://github.com/CarterCole/&lt;repo&gt;">Read the code</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="problem" class="band">
+      <div class="wrap two">
+        <div>
+          <h2>The problem</h2>
+          <p>
+            Robot and medical-device makers want on-device language models: an operator can ask
+            "why did joint 2 fault?", get a summary of the last run, or give a spoken command, with no cloud round trip.
+          </p>
+          <p>
+            But a motion controller has a contract with physics. A 1 kHz joint servo that answers late
+            turns into tracking error, and tracking error turns into a part out of tolerance or a safety stop.
+            An LLM is the opposite of polite: it wants every core and every cache line it can get.
+          </p>
+          <p>
+            Today the usual answer is a second computer or a hypervisor partition just for the model.
+            We wanted to show that the right operating system makes that unnecessary.
+          </p>
+        </div>
+        <ul class="facts">
+          <li><b>1 kHz</b><span>two-link arm servo: inverse kinematics plus two PID joints</span></li>
+          <li><b>500 µs</b><span>deadline from each ideal release time, checked every cycle</span></li>
+          <li><b>0</b><span>misses the LLM is allowed to add. That is the whole claim.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <p class="sub">The model is a path-space service, like a serial port. The servo owns a core and the scheduler enforces it.</p>
+        <figure class="diagram">
+          <img src="charts/architecture.svg" alt="Architecture: QNX 8.0 guest. cpu0 runs rt_servo at SCHED_FIFO 80 released by a kernel timer pulse. cpu1 to 3 run the devllm resource manager at /dev/llm and the llama.cpp generator at priority 10 under a runmask. Clients use open, write and read. Logs go to rtstat on the host.">
+        </figure>
+        <div class="steps">
+          <article>
+            <span class="num">1</span>
+            <h3>The model is a file</h3>
+            <p><span class="mono">devllm</span> registers <span class="mono">/dev/llm</span> with <span class="mono">resmgr_attach()</span>.
+              One <span class="mono">open()</span> is one exchange: write a prompt, read tokens as they are generated.
+              The shell, C, Python or anything that can open a file can use it. No SDK, no sockets.</p>
+          </article>
+          <article>
+            <span class="num">2</span>
+            <h3>The servo wakes on a kernel pulse</h3>
+            <p><span class="mono">rt_servo</span> runs at <span class="mono">SCHED_FIFO</span> 80 and is released by
+              <span class="mono">timer_create</span> + <span class="mono">SIGEV_PULSE</span>. Each cycle is measured
+              against its ideal release time, so drift and overruns cannot hide. No I/O in the loop.</p>
+          </article>
+          <article>
+            <span class="num">3</span>
+            <h3>The model is fenced and outranked</h3>
+            <p>llama.cpp runs at priority 10 with a runmask (<span class="mono">ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT)</span>)
+              that keeps every ggml worker off the control core. Case C removes the fence on purpose:
+              priority alone has to protect the loop.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="numbers" class="band">
+      <div class="wrap">
+        <h2>The numbers</h2>
+        <div class="callout">
+          <b>Linux baseline, not QNX.</b> The table below is the Linux stand-in (Ubuntu, Ryzen 9 3900X, unprivileged,
+          so the servo ran <span class="mono">SCHED_OTHER</span>). It proves the measurement method and shows what a
+          general-purpose scheduler does without real-time priority. QNX 8.0 numbers will replace the right-hand column
+          after the measurement run in the QNX guest.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Scenario (60 s, 1 kHz)</th><th>Cycles</th><th>Deadline misses<br><small>Linux baseline</small></th><th>Wake max<br><small>Linux baseline</small></th><th>Deadline misses<br><small>QNX 8.0</small></th></tr>
+            </thead>
+            <tbody>
+              <tr><td>A · servo alone</td><td>59,914</td><td>546</td><td>3,483 µs</td><td class="pending">pending</td></tr>
+              <tr><td>B · + LLM fenced off the servo core</td><td>59,835</td><td>1,685</td><td>6,784 µs</td><td class="pending">pending</td></tr>
+              <tr><td>C · + LLM on every core</td><td>59,677</td><td>2,190</td><td>10,127 µs</td><td class="pending">pending</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">
+          Worst arm tracking error after settling on Linux: 1.50 mm (A), 2.23 mm (B), 3.45 mm (C). Late cycles feed the
+          plant model, so a miss shows up as position error, not just as a counter. The LLM generated about 100% of the time
+          in B and C (qwen2.5-1.5b-instruct, q4_k_m, 12 to 15 tokens/s). Linux with <span class="mono">SCHED_FIFO</span> or PREEMPT_RT
+          was not tested and would do better; we don't claim otherwise.
+        </p>
+        <div class="charts">
+          <figure>
+            <img src="charts/linux-standin-A.svg" alt="Linux stand-in timeline, case A: servo alone. Wake latency per cycle on a log scale with deadline misses marked.">
+            <figcaption>Linux baseline, case A: servo alone (546 misses)</figcaption>
+          </figure>
+          <figure>
+            <img src="charts/linux-standin-C.svg" alt="Linux stand-in timeline, case C: LLM on every core. Many more deadline misses marked along the top.">
+            <figcaption>Linux baseline, case C: LLM on every core (2,190 misses)</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="wrap">
+        <h2>Demo</h2>
+        <div class="video" role="img" aria-label="Demo video placeholder">
+          <div>
+            <p class="mono">▶ demo video</p>
+            <p>Under 3 minutes, recorded in the QNX 8.0 guest. The YouTube link goes here once it is published.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tech" class="band">
+      <div class="wrap">
+        <h2>Tech</h2>
+        <div class="tech">
+          <div>
+            <h3>On the target</h3>
+            <ul>
+              <li>QNX 8.0 (QNX Everywhere), x86_64, QEMU/KVM guest</li>
+              <li>Resource manager: <span class="mono">iofunc</span>, <span class="mono">resmgr_attach</span>, custom OCB, dispatch thread pool</li>
+              <li>Kernel timer pulses, <span class="mono">MsgReceivePulse</span>, <span class="mono">ClockPeriod</span></li>
+              <li>Runmasks via <span class="mono">ThreadCtl</span>, <span class="mono">SCHED_FIFO</span>, message-passing priority inheritance</li>
+              <li>llama.cpp + ggml (CPU), cross-built with SDP 8.0 <span class="mono">qcc</span>/<span class="mono">q++</span> (<span class="mono">gcc_ntox86_64</span>)</li>
+              <li>C11 for everything on the target, C++ only for the llama.cpp glue</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Around it</h3>
+            <ul>
+              <li><span class="mono">mkqnximage</span> snippets that bake binaries and model into the image</li>
+              <li>CMake toolchain file for QNX 8.0</li>
+              <li>Docker image running QEMU with KVM</li>
+              <li><span class="mono">rtstat</span>: Rust, zero dependencies, CSV to report, table and SVG</li>
+              <li>Linux back end (unix socket, <span class="mono">clock_nanosleep</span>) for development and baselines</li>
+              <li>Unit tests for the protocol, the latency statistics and the arm model</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="team">
+      <div class="wrap two">
+        <div>
+          <h2>Team</h2>
+          <p><b>Carter Cole</b>: design, code, measurement and video.</p>
+          <p>Contact: <a href="mailto:carter@cartercole.com">carter@cartercole.com</a></p>
+        </div>
+        <div>
+          <h2>Source</h2>
+          <p><a class="mono" href="https://github.com/CarterCole/&lt;repo&gt;">github.com/CarterCole/&lt;repo&gt;</a></p>
+          <p class="small">MIT licensed. Build and run instructions name QNX 8.0, the QEMU x86_64 target and the SDP toolchain.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Built for the QNX Global Hackathon. An independent entry; not affiliated with or endorsed by QNX or BlackBerry.
+        QNX is a trademark of its owner. llama.cpp is MIT-licensed upstream software by its authors.</p>
+    </div>
+  </footer>
+</body>
+</html>

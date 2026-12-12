@@ -1,0 +1,4 @@
+[B_llm_fenced linux SCHED_OTHER (FIFO denied: Operation not permitted) cpu11] cycles 59835  deadline 500 us  misses 1685 (skipped releases 165)
+  wake      min     2.0  mean    45.7  p50 <=    4  p99 <=  878  p99.9 <= 6784  max   6783.8 us
+  response  min     2.3  mean    46.3  p50 <=    5  p99 <=  879  p99.9 <= 6787  max   6786.8 us
+  arm max tracking error 2.230 mm

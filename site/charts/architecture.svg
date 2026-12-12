@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">/dev/llm architecture</title>
+  <desc id="d">A QNX 8.0 guest with four vCPUs. cpu0 runs the rt_servo control loop at SCHED_FIFO priority 80, released by a kernel timer pulse. cpu1 to cpu3 run the devllm resource manager at /dev/llm and the llama.cpp generator at priority 10, fenced by a runmask. Clients such as the shell and llmcat use open, write and read, which are QNX messages. Logs go to rtstat on the host.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <style>
+    .box { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
+    .h { font-size: 17px; font-weight: 700; fill: #1f2328; }
+    .t { font-size: 13.5px; fill: #424a53; }
+    .m { font-family: Menlo, Consolas, monospace; font-size: 13px; fill: #0b5cad; }
+    .lbl { font-size: 12.5px; fill: #57606a; }
+    .edge { stroke: #57606a; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+  </style>
+
+  <!-- host -->
+  <rect x="10" y="10" width="980" height="560" rx="16" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="30" y="38" class="h">x86_64 host: QEMU/KVM in Docker</text>
+  <text x="30" y="58" class="lbl">docker/run-qemu.sh · 4 vCPU · 4 GB</text>
+
+  <!-- guest -->
+  <rect x="30" y="76" width="700" height="454" rx="14" fill="#eef6ff" stroke="#8cc4ff" stroke-width="1.5"/>
+  <text x="50" y="104" class="h">QNX 8.0 guest</text>
+  <text x="180" y="104" class="lbl">priority-preemptive microkernel</text>
+
+  <!-- cpu0 -->
+  <rect x="50" y="120" width="300" height="230" rx="12" fill="#fff4e5" stroke="#f0a35e" stroke-width="1.5"/>
+  <text x="70" y="146" class="h">cpu0 · reserved for control</text>
+  <rect x="70" y="160" width="260" height="170" rx="10" class="box"/>
+  <text x="88" y="186" class="h">rt_servo</text>
+  <text x="88" y="208" class="m">SCHED_FIFO 80</text>
+  <text x="88" y="230" class="t">1 kHz release by kernel timer pulse</text>
+  <text x="88" y="250" class="m">timer_create + SIGEV_PULSE</text>
+  <text x="88" y="272" class="t">2-link arm: IK + 2 PID joints</text>
+  <text x="88" y="294" class="t">500 µs deadline, every cycle logged</text>
+  <text x="88" y="316" class="t">no I/O in the loop</text>
+
+  <!-- cpu1-3 -->
+  <rect x="380" y="120" width="330" height="230" rx="12" fill="#ecfdf3" stroke="#57c785" stroke-width="1.5"/>
+  <text x="400" y="146" class="h">cpu1–3 · runmask fence</text>
+  <rect x="400" y="160" width="290" height="80" rx="10" class="box"/>
+  <text x="418" y="186" class="h">devllm resource manager</text>
+  <text x="418" y="208" class="m">resmgr_attach("/dev/llm")</text>
+  <text x="418" y="228" class="t">custom OCB per open · thread pool</text>
+  <rect x="400" y="252" width="290" height="78" rx="10" class="box"/>
+  <text x="418" y="278" class="h">generator thread · prio 10</text>
+  <text x="418" y="300" class="t">llama.cpp + ggml-cpu worker threads</text>
+  <text x="418" y="320" class="m">ThreadCtl(RUNMASK_INHERIT)</text>
+  <path d="M545,240 L545,252" class="edge"/>
+
+  <!-- clients -->
+  <rect x="380" y="380" width="330" height="130" rx="12" class="box"/>
+  <text x="400" y="406" class="h">any client, any language</text>
+  <text x="400" y="430" class="m">echo "prompt" &gt; /dev/llm</text>
+  <text x="400" y="450" class="m">cat /dev/llm</text>
+  <text x="400" y="470" class="m">llmcat -t "List three checks"</text>
+  <text x="400" y="494" class="lbl">open / write / read = QNX messages</text>
+  <path d="M710,400 L740,400 L740,200 L694,200" class="edge"/>
+  <text x="754" y="300" class="lbl" transform="rotate(-90 754 300)" font-size="11" text-anchor="middle">messages, priority inherited</text>
+
+  <!-- logs -->
+  <rect x="50" y="380" width="300" height="130" rx="12" class="box"/>
+  <text x="70" y="406" class="h">/data logs</text>
+  <text x="70" y="430" class="m">cycles.csv</text>
+  <text x="70" y="450" class="t">release, wake, response, miss</text>
+  <text x="70" y="474" class="m">tokens.csv</text>
+  <text x="70" y="494" class="t">generation start / token / end</text>
+  <path d="M200,330 L200,380" class="edge"/>
+  <path d="M545,330 C545,360 360,350 300,380" class="edge"/>
+
+  <!-- host tooling -->
+  <rect x="760" y="380" width="210" height="130" rx="12" class="box"/>
+  <text x="778" y="406" class="h">rtstat (Rust)</text>
+  <text x="778" y="430" class="t">misses, p99.9, max</text>
+  <text x="778" y="450" class="t">LLM-busy vs idle windows</text>
+  <text x="778" y="470" class="t">SVG timelines, tables</text>
+  <path d="M200,510 L200,546 L865,546 L865,514" class="edge"/>
+  <text x="532" y="563" class="lbl" text-anchor="middle">logs copied to the host (scp)</text>
+
+  <rect x="760" y="120" width="210" height="230" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="778" y="146" class="h">why it holds</text>
+  <text x="778" y="172" class="t">1. kernel pulse wakes</text>
+  <text x="794" y="190" class="t">the servo on time</text>
+  <text x="778" y="216" class="t">2. FIFO 80 preempts</text>
+  <text x="794" y="234" class="t">the model at prio 10</text>
+  <text x="778" y="260" class="t">3. runmask keeps ggml</text>
+  <text x="794" y="278" class="t">workers off cpu0</text>
+  <text x="778" y="310" class="lbl">case C removes 3 on</text>
+  <text x="778" y="328" class="lbl">purpose: 1 + 2 must hold</text>
+</svg>

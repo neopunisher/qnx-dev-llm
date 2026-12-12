@@ -1,0 +1,4 @@
+[A_alone linux SCHED_OTHER (FIFO denied: Operation not permitted) cpu11] cycles 59914  deadline 500 us  misses 546 (skipped releases 86)
+  wake      min     1.8  mean    15.3  p50 <=    3  p99 <=  427  p99.9 <= 3483  max   3482.9 us
+  response  min     2.1  mean    15.7  p50 <=    4  p99 <=  428  p99.9 <= 3485  max   3484.5 us
+  arm max tracking error 1.498 mm

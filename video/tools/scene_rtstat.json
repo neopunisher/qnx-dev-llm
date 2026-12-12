@@ -1,0 +1,7 @@
+[
+ {"comment": "Linux stand-in results (linux-run2, SCHED_OTHER, NOT QNX): rtstat analyzer"},
+ {"run": "rtstat report --cycles results/linux-run2/C_llm_unfenced_cycles.csv --tokens results/linux-run2/C_llm_unfenced_tokens.csv --title 'Linux stand-in C'"},
+ {"pause": 2.0},
+ {"run": "rtstat table results/linux-run2/*_cycles.csv | cut -c1-150"},
+ {"pause": 3.0}
+]

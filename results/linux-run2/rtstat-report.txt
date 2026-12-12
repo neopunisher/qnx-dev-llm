@@ -1,0 +1,18 @@
+Linux stand-in A_alone (SCHED_OTHER, unprivileged)
+  linux | SCHED_OTHER (FIFO denied: Operation not permitted) cpu11 | period 1000 us | deadline 500 us | 60.0 s
+  all            cycles   59914  misses   546 (skipped   86)  wake us: p50    2.7 p99   426.6 p99.9  2185.0 max   3482.9  resp max   3484.5  track err max 1.50 mm
+  wrote results/linux-run2/A_alone.svg
+Linux stand-in B_llm_fenced (SCHED_OTHER, unprivileged)
+  linux | SCHED_OTHER (FIFO denied: Operation not permitted) cpu11 | period 1000 us | deadline 500 us | 60.0 s
+  all            cycles   59835  misses  1685 (skipped  165)  wake us: p50    3.8 p99   877.4 p99.9  2482.8 max   6783.8  resp max   6786.8  track err max 2.23 mm
+  LLM: 39 generation windows, 927 tokens, 59.9 s generating (100% of run)
+  LLM generating cycles   59725  misses  1679 (skipped  165)  wake us: p50    3.8 p99   877.4 p99.9  2482.8 max   6783.8  resp max   6786.8  track err max 2.23 mm
+  LLM idle       cycles     110  misses     6 (skipped    0)  wake us: p50    3.6 p99   803.6 p99.9  1773.6 max   1773.6  resp max   1774.5  track err max 0.94 mm
+  wrote results/linux-run2/B_llm_fenced.svg
+Linux stand-in C_llm_unfenced (SCHED_OTHER, unprivileged)
+  linux | SCHED_OTHER (FIFO denied: Operation not permitted) cpu11 | period 1000 us | deadline 500 us | 60.0 s
+  all            cycles   59677  misses  2190 (skipped  323)  wake us: p50    3.0 p99  1215.7 p99.9  2882.0 max  10126.9  resp max  10129.2  track err max 3.45 mm
+  LLM: 33 generation windows, 775 tokens, 59.9 s generating (100% of run)
+  LLM generating cycles   59585  misses  2178 (skipped  323)  wake us: p50    3.0 p99  1211.3 p99.9  2882.0 max  10126.9  resp max  10129.2  track err max 3.45 mm
+  LLM idle       cycles      92  misses    12 (skipped    0)  wake us: p50    3.7 p99  1730.6 p99.9  1877.5 max   1877.5  resp max   1878.6  track err max 1.01 mm
+  wrote results/linux-run2/C_llm_unfenced.svg

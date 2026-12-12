@@ -1,0 +1,48 @@
+[
+ {
+  "comment": "Linux stand-in, NOT QNX: here /dev/llm is a unix socket ($DEVLLM)"
+ },
+ {
+  "run": "uname -sr"
+ },
+ {
+  "run": "test_core 2>&1 | tail -n 3"
+ },
+ {
+  "bg": "nice -n 15 devllm --model /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf --path $DEVLLM --threads 6 --avoid-cpu 11 --max-tokens 96"
+ },
+ {
+  "wait_for": "/tmp/ct-video.sock",
+  "timeout": 90
+ },
+ {
+  "pause": 0.5
+ },
+ {
+  "comment": "ask the model: open, write a prompt, read tokens back"
+ },
+ {
+  "run": "llmcat -t \"In one sentence, why must a robot arm servo loop never miss its deadline?\""
+ },
+ {
+  "pause": 1.0
+ },
+ {
+  "comment": "prompt from stdin; then a read-only open replays the latest reply (the `cat /dev/llm` case)"
+ },
+ {
+  "run": "echo \"Is joint 2 tracking its setpoint?\" | llmcat"
+ },
+ {
+  "run": "llmcat </dev/null"
+ },
+ {
+  "pause": 1.0
+ },
+ {
+  "run": "llmcat -t \"List three checks before enabling a robot arm.\""
+ },
+ {
+  "pause": 1.5
+ }
+]

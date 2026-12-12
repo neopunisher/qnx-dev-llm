@@ -1,0 +1,12 @@
+[package]
+name = "rtstat"
+version = "0.1.0"
+edition = "2021"
+description = "Deadline/jitter analyzer for rt_servo logs (QNX llama.cpp + real-time servo demo)"
+license = "MIT"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
