@@ -1,8 +1,7 @@
 # Devpost entry text: /dev/llm
 
-Paste-ready text for the Devpost form. Everything in `[[...]]` must be filled from the **QNX** run
-(`results/qnx-run1/`) or removed before submitting. Linux numbers appear only where they are labelled as Linux.
-Written Dec 10, 2026, before the QNX SDP was installed: as of now nothing has run on QNX.
+Paste-ready text for the Devpost form. Numbers come from the **QNX 8.0** run in `results/qnx-run2/` (Dec 12, 2026).
+Linux numbers appear only where they are labelled as Linux. Only `[[REPO NAME]]` and `[[YOUTUBE URL]]` are left to fill.
 
 ---
 
@@ -12,15 +11,15 @@ Written Dec 10, 2026, before the QNX SDP was installed: as of now nothing has ru
 
 ## Tagline (≤ 200 characters)
 
-llama.cpp ported to QNX 8.0 as a resource manager at /dev/llm, running beside a 1 kHz robot-arm servo that must never miss its 500 µs deadline.
+A 1 kHz robot-arm servo keeps its 500 µs deadline while llama.cpp generates nonstop beside it, served as /dev/llm by a QNX 8.0 resource manager.
 
-(143 characters.)
+(144 characters.)
 
 ## Category and bonus
 
 - **Category:** Robotics & Medical ("real-time applications where timing, safety, or reliability is critical").
 - **Bonus prize considered:** Best Use of QNX-specific Technologies (resource manager, message passing with priority
-  inheritance, kernel timer pulses, runmasks, `mkqnximage` boot snippets). Judged across all categories; nothing extra to select unless the form asks.
+  inheritance, kernel timer pulses, runmasks and QNX 8.0 scheduling clusters defined at startup, `mkqnximage` boot snippets and a custom mkqnximage option). Judged across all categories; nothing extra to select unless the form asks.
 - Not entering Open-Source Contribution & Ports (see `JUDGING.md` for why).
 
 ## Inspiration
@@ -41,25 +40,30 @@ operating system makes that unnecessary, and to prove it with numbers rather tha
   (`echo "Is joint 2 tracking?" > /dev/llm ; cat /dev/llm`), from the small C client `llmcat`, or from any language
   that can open a file. No SDK, no sockets, no HTTP.
 - **Runs llama.cpp natively on QNX 8.0.** llama.cpp and ggml are cross-compiled with the QNX SDP 8.0 toolchain and run
-  CPU inference in a QNX 8.0 guest under QEMU/KVM. Demo model: Qwen2.5-0.5B-Instruct (q4_k_m).
-  [[FILL AFTER QNX RUN: tokens/s in the guest with 3 vCPUs]]
+  CPU inference in a QNX 8.0 guest under QEMU/KVM. Demo model: Qwen2.5-0.5B-Instruct (q4_k_m). It generates
+  58.5 tokens/s on 3 vCPUs and 65.7 on 4, with the first token after about 0.2 s. No llama.cpp patches were needed.
 - **Runs a hard real-time servo next to it.** `rt_servo` drives a simulated two-link robot arm (inverse kinematics plus
   two PID joint servos) at 1 kHz with a 500 µs deadline, released by a kernel timer pulse at `SCHED_FIFO` priority 80 on
   its own core. Every cycle is measured against its ideal release time and logged.
-- **Proves the two coexist.** Three scenarios, each [[FILL AFTER QNX RUN: duration, e.g. 5 minutes]]: A, servo alone;
+- **Proves the two coexist.** Three scenarios, 5 minutes (300,000 cycles) each: A, servo alone;
   B, the model generating nonstop on the other cores; C, the model generating on every core including the servo's,
   where only priority protects the loop. The host tool `rtstat` turns the logs into a table and timelines with the
   model's generation windows shaded.
 
 Results in the QNX 8.0 guest:
 
-| scenario | cycles | deadline misses | wake p99.9 | wake max |
-|---|---:|---:|---:|---:|
-| A: servo alone | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN: max latency]] |
-| B: + LLM fenced off the servo core | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN: max latency]] |
-| C: + LLM on every core | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN]] | [[FILL AFTER QNX RUN: max latency]] |
+| scenario | cycles | deadline misses | wake p50 | wake p99.9 | wake max |
+|---|---:|---:|---:|---:|---:|
+| A: servo alone | 299,995 | 11 | 48 µs | 61 µs | 923 µs |
+| B: + LLM fenced off the servo core | 299,993 | 12 | 39 µs | 63 µs | 901 µs |
+| C: + LLM on every core | 299,963 | 42 | 47 µs | 91 µs | 998 µs |
 
-[[FILL AFTER QNX RUN: one sentence, e.g. "The model added zero misses in B and C compared with A, while generating N% of the time." Only if true.]]
+With the model generating 100% of the time and fenced off the control core, it added no measurable deadline misses: 12 against
+11 in 300,000 cycles. The few late cycles in A and B come in bursts at the same moment, about 33.8 s into each run,
+with or without the model, which points to the host under the VM. With the model also on the servo's core (C), priority
+alone kept the median and p99 flat. The tail did get worse: p99.9 went from 61 to 91 µs, and two stalls of about 18 ms and 8 ms
+account for most of C's 42 misses. A priority-80 thread can't be held off that long by priority-10 work in QNX, so we read
+them as host stalls, but we count them.
 
 These are numbers from a QNX 8.0 guest under KVM on a shared x86_64 Linux host, not certified hardware.
 
@@ -72,9 +76,9 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 
 - **One portable core, one thin platform layer.** Everything outside `src/platform/` is plain C11/POSIX.
   `src/platform/platform_qnx.c` holds the QNX specifics: `ChannelCreate`/`ConnectAttach` + `SIGEV_PULSE_INIT` +
-  `timer_create`/`timer_settime` for the release, `MsgReceivePulse` to wait for it, `ThreadCtl(_NTO_TCTL_RUNMASK)` to pin the
-  servo, `ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT)` so every llama.cpp worker inherits a mask that excludes the
-  control core, `ClockPeriod` for the tick, `mlockall`. A Linux back end (`platform_posix.c`) let us build and test the
+  `timer_create`/`timer_settime` (one-shot, absolute, `TIMER_PRECISE`) for the release, `MsgReceivePulse` to wait for it,
+  `ThreadCtl(_NTO_TCTL_RUNMASK)` to pin the servo, `pthread_cluster_set_and_inherit()` so every llama.cpp worker joins a
+  startup-defined cluster that excludes the control core, `mlockall`. A Linux back end (`platform_posix.c`) let us build and test the
   rest before the SDP arrived.
 - **The resource manager.** `src/devllm/frontend_resmgr.c`: `resmgr_attach` for `/dev/llm`, a custom OCB per open
   that carries a session, `io_write` with `resmgr_msgget`, `io_read` that drops the attribute lock while it waits for
@@ -84,36 +88,46 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 - **Cross-build and boot.** `cmake/qnx-x86_64.toolchain.cmake` (`qcc`/`q++`, `gcc_ntox86_64`), `qnx/build-qnx.sh`
   (clones llama.cpp at a pinned commit, applies `qnx/patches/`), `qnx/make-image.sh` plus `qnx/snippets/*.custom` for
   `mkqnximage`, and `docker/run-qemu.sh` to boot the image under KVM in a container.
-  [[FILL AFTER QNX RUN: list any llama.cpp patches that were needed, or "no patches were needed"]]
+  No llama.cpp patches were needed at the pinned commit: ggml's Linux-only paths are guarded, and QNX takes the POSIX ones.
+  The image defines the `llm:0xe` cluster through a small custom mkqnximage option (`qnx/opt_scripts/opt_clusters`), and
+  `docker/run-qemu.sh` + `docker/pin-vcpus.sh` set up the host side (see Challenges).
 - **Measurement.** Release times are ideal (`first + k × period`) so drift can't hide. No I/O in the loop: samples go into
   a preallocated buffer and a fixed histogram. `devllm --token-log` timestamps every token on the same monotonic clock, and
   `rtstat` (Rust, zero dependencies) splits cycles into "model generating" and "model idle", writes tables and draws SVG
   timelines. The arm model makes late cycles visible as millimetres of tracking error.
 - **Tests.** `tests/test_core.c` covers the `/dev/llm` protocol (with a fake generator), the statistics and the arm model.
-  [[FILL AFTER QNX RUN: "test_core passes on QNX 8.0" once it does]]
+  `test_core` passes on QNX 8.0.
 
 ## Challenges we ran into
 
 - **Building before we could build.** The SDP license and install were the critical path, so the code was split so that
   everything except two small files could be developed and measured on Linux first, and the QNX files were written
-  against the documentation. [[FILL AFTER QNX RUN: what had to change in platform_qnx.c / frontend_resmgr.c once qcc saw them]]
+  against the documentation. On target, the biggest change was in the timer: a periodic `it_interval` timer drifted
+  against `CLOCK_MONOTONIC` in the guest, so each release is now a one-shot absolute timer re-armed at the ideal release
+  time. A tick-alignment step keeps releases just ahead of the guest's 1 ms tick.
 - **Measuring honestly inside a VM.** A vCPU is an ordinary host thread. When the host deschedules it, the guest sees a
   late wake-up that no guest OS can prevent. We measure the servo alone first and report the model's *added* effect,
-  and we say plainly that it's a KVM guest on a shared host. [[FILL AFTER QNX RUN: what case A showed, and any host
-  pinning used]]
+  and we say plainly that it's a KVM guest on a shared host. Our first QNX run showed how much this matters: 426 misses
+  with the servo alone, and 4,415 with the model fenced off. Fencing made it worse because the idle control vCPU was being
+  halted and slowly re-woken by the host. Two host settings fixed it: `-overcommit cpu-pm=on`, so an idle vCPU halts inside
+  the guest, and one host core per vCPU, with the servo's vCPU alone at nice −20. Misses fell to 11, 12 and 42.
 - **A device file without root on Linux.** The Linux stand-in can't create a character device, so it uses a unix
   socket with the same protocol, and `llmcat` speaks to both.
 - **Blocking readers in a resource manager.** A reader that waits for tokens must not hold the attribute lock, or one
   slow client stalls every other client.
-- [[FILL AFTER QNX RUN: llama.cpp porting issues, if any]]
+- **QNX 8.0 runmasks must match a cluster.** Fencing llama.cpp onto CPUs 1–3 with a 0xe runmask failed with EINVAL.
+  In QNX 8.0 a runmask must equal a scheduling cluster (one CPU, all CPUs, or one defined at boot). We define
+  `llm:0xe` with the startup program's `-c` option and have `devllm` join it, and its worker threads inherit it.
 
 ## Accomplishments that we're proud of
 
 - An LLM that is just a file: `echo` and `cat` are a complete client.
 - A measurement method that would catch us if we were wrong: ideal release times, every cycle logged, generation
   windows overlaid, and a physical consequence (tracking error) for every miss.
-- Case C: the model is allowed onto the control core on purpose, and [[FILL AFTER QNX RUN: result]].
-- [[FILL AFTER QNX RUN: llama.cpp running natively on QNX 8.0 in our build]]
+- Case B: the model generating 100% of the time added no measurable misses to a 1 kHz loop: 12 against 11 in 300,000 cycles.
+- Case C: the model is allowed onto the control core on purpose, and priority alone kept the median at 47 µs and p99.9 at
+  91 µs against a 500 µs deadline.
+- llama.cpp running natively on QNX 8.0 with no patches, at about 60 tokens/s on 3–4 vCPUs.
 - Everything is reproducible from the repo: build scripts, image snippets, the QEMU runner, raw summaries and plots.
 
 ## What we learned
@@ -124,7 +138,10 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
   is a runmask that threads inherit, so a third-party library's worker threads obey it without being modified.
 - The resource-manager model is a natural way to offer an AI service on an embedded system: the model becomes a
   path-space service like a serial port, with permissions and priority inheritance from the OS.
-- [[FILL AFTER QNX RUN: something learned from the port itself]]
+- QNX 8.0's scheduling clusters make CPU fencing a boot-time design decision rather than an ad-hoc mask. That fits a
+  controller well: the control core and the "AI cores" are named in the image.
+- In a VM, the hypervisor configuration is part of the real-time budget: the same guest went from 4,415 to 12 misses
+  with two host settings.
 
 ## What's next
 
@@ -148,11 +165,12 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 ## QNX evidence (for the description or a "Try it out" note)
 
 - `src/devllm/frontend_resmgr.c`: resource manager (`resmgr_attach`, custom OCB, `io_read`/`io_write`, thread pool)
-- `src/platform/platform_qnx.c`: `SIGEV_PULSE_INIT`, `timer_create`, `MsgReceivePulse`, `ThreadCtl` runmasks, `ClockPeriod`
+- `src/platform/platform_qnx.c`: `SIGEV_PULSE_INIT`, `timer_create`, `MsgReceivePulse`, `ThreadCtl` runmask, `pthread_cluster_set_and_inherit`
+- `qnx/opt_scripts/opt_clusters`: mkqnximage option that adds `startup-x86 -c llm:0xe`
 - `cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`: SDP 8.0 cross-build (`qcc`/`q++`, `gcc_ntox86_64`)
 - `qnx/snippets/*.custom`, `qnx/make-image.sh`: `mkqnximage` image with the binaries, model and boot-time start of `devllm`
-- `docker/run-qemu.sh`: QEMU/KVM runner
-- `results/qnx-run1/`: [[FILL AFTER QNX RUN: guest logs, table, SVGs]]
+- `docker/run-qemu.sh`, `docker/pin-vcpus.sh`: QEMU/KVM runner and host-side vCPU isolation
+- `results/qnx-run2/`: guest logs, rtstat table and timelines, `jitter.png`; `results/qnx-run1/`: the same test before host tuning
 - Build and run instructions: `docs/INSTALL.md`, `docs/RUNNING.md`. Target: QNX 8.0, QEMU x86_64 under KVM; toolchain: QNX SDP 8.0.
 
 ---
@@ -161,12 +179,10 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 
 Before pasting any of this into Devpost:
 
-- [ ] SDP 8.0 installed and the project **actually built with `qcc` and ran in the QNX 8.0 guest**. If it didn't, rewrite
-      "What it does" and the title instead of filling placeholders.
-- [ ] Every `[[...]]` filled from `results/qnx-run1/` (or the sentence removed). Search the text for `[[` before submitting.
-- [ ] The "zero added misses" sentence is used **only** if B and C really match A in the QNX data.
-- [ ] Whether llama.cpp needed patches (and that any are in `qnx/patches/`), and whether the `devllm --fake` fallback was
-      used anywhere in the video (if so, say so).
+- [x] SDP 8.0 installed; the project built with `qcc` and ran in the QNX 8.0 guest (Dec 12).
+- [ ] Fill `[[REPO NAME]]` and `[[YOUTUBE URL]]`; search the text for `[[` before submitting.
+- [x] The "no measurable added misses" claim is made for B only, and matches `results/qnx-run2`. C is reported with its tail.
+- [x] llama.cpp needed no patches. `devllm --fake` was not used in any QNX result. Keep it out of the video too, or say so.
 - [ ] Repo name chosen, a **new** public repo created under CarterCole (not a fork), MIT license visible in the About
       section, README build/run instructions name QNX 8.0, the QEMU x86_64 target and the SDP toolchain.
 - [ ] Video under 3:00, **public** on YouTube, shows the QNX guest (`uname -a` on screen), no music with unclear rights,

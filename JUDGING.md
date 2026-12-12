@@ -19,10 +19,12 @@ Source: the official rules and overview page of the QNX Global Hackathon on Devp
 > "How well is the project built, and how effectively does it use QNX 8.0? Does the code reflect real engineering effort and a working, non-trivial implementation that genuinely builds for or runs on QNX?"
 
 How we meet it:
-- llama.cpp is cross-compiled with the SDP toolchain (`cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`) and runs natively in a QNX 8.0 guest. Patches, if any, are kept in `qnx/patches/`.
-- QNX-native code, not POSIX dressed up: a **resource manager** (`src/devllm/frontend_resmgr.c`: `resmgr_attach`, custom OCB via `iofunc_funcs_t`, `io_read`/`io_write`, dispatch thread pool), a **kernel timer pulse** release (`timer_create` + `SIGEV_PULSE_INIT` + `MsgReceivePulse`), and **runmask** CPU fencing (`ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT)`) in `src/platform/platform_qnx.c`.
-- Engineering evidence: unit tests (`tests/test_core.c`) run on both targets; every servo cycle is logged; measurement tooling is included (`tools/rtstat`).
-- To do before submission: the QNX files are currently **untested** (no SDP yet). The score depends on M2 and M3 in `PLAN.md` landing.
+- llama.cpp is cross-compiled with the SDP toolchain (`cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`) and runs natively in a QNX 8.0 guest at 58–66 tokens/s. It needed no patches at the pinned commit.
+- QNX-native code, not POSIX dressed up:
+  - a **resource manager** (`src/devllm/frontend_resmgr.c`: `resmgr_attach`, custom OCB via `iofunc_funcs_t`, `io_read`/`io_write`, dispatch thread pool)
+  - a **kernel timer pulse** release (`timer_create` + `SIGEV_PULSE_INIT` + `MsgReceivePulse`)
+  - **QNX 8.0 scheduling clusters** for CPU fencing: `startup -c llm:0xe` through a custom mkqnximage option (`qnx/opt_scripts/opt_clusters`), plus `pthread_cluster_set_and_inherit()` in `src/platform/platform_qnx.c`
+- Engineering evidence: `test_core` passes on QNX 8.0 and Linux, every servo cycle is logged, measurement tooling is included (`tools/rtstat`, `tools/plot_jitter.py`), and the full A/B/C data is in `results/qnx-run2`.
 
 ### 2. Design
 > "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
@@ -38,20 +40,23 @@ How we meet it:
 
 How we meet it:
 - The real problem: robotics and medical-device makers want on-device language models (operator Q&A, log summaries, voice commands) without a second computer and without risking the control loop. Today that usually means a separate SoC or a hypervisor partition.
-- Why QNX: the demo shows that priority-preemptive scheduling, kernel pulses and runmasks let an LLM saturate the other cores (case B), and even share the control core (case C), while the 1 kHz servo keeps its deadline. The Linux runs in `results/` show the contrast: an unprivileged general-purpose scheduler misses deadlines under the same load.
-- Honest framing: the numbers come from a QEMU/KVM guest, not certified hardware. The video says so.
+- Why QNX, measured (`results/qnx-run2`, 300 s per case):
+  - With an LLM generating 100% of the time on the other cores (B), the 1 kHz servo had 12 late cycles in 300,000. Running alone (A), it had 11.
+  - With the LLM on the servo's own core (C), priority alone kept p99.9 at 91 µs against a 500 µs deadline. That case had 42 late cycles, mostly from two host stalls, and we report it as measured.
+  - The Linux stand-in in `results/linux-run2` shows the contrast: an unprivileged general-purpose scheduler misses deadlines under the same load.
+- Honest framing: the numbers come from a QEMU/KVM guest on a shared host, not certified hardware. Host configuration moved B from 4,415 to 12 misses (`results/qnx-run1` against `qnx-run2`), and the README explains why. The video says so.
 
 ### 4. Innovation & AI Creativity
 > "Is this a creative, non-obvious use of QNX and does the team show genuine understanding of the problem space they're working in?"
 
 How we meet it:
 - Treating an LLM as a **resource manager** is a non-obvious, very QNX use of the microkernel model: the model becomes a path-space service like a serial port.
-- Understanding of the problem: the deadline measurement is against ideal release times, the loop does no I/O, there is a per-cycle log, LLM-active and LLM-idle windows are separated, and host virtualization noise is acknowledged rather than hidden.
+- Understanding of the problem: the deadline measurement is against ideal release times, the loop does no I/O, and there is a per-cycle log. LLM-active and LLM-idle windows are separated. Host virtualization noise is diagnosed and fixed (idle-vCPU halt exits, vCPU pinning), and what's left is shown rather than hidden.
 - The servo is a real controller (inverse kinematics plus PID). Late cycles feed back into the plant model, so a deadline miss shows up as tracking error, not just as a number.
 
 ## Bonus prizes this entry is eligible for (official)
 
-- **Best Use of QNX-specific Technologies** (US$3,500). The rules name "native message passing, resource managers, microkernel architecture, startup and boot customization, real-time services" as examples. This entry uses resource managers, message-passing priority inheritance, pulses/timers, runmasks and `mkqnximage` boot snippets. **This is the best-fit bonus.**
+- **Best Use of QNX-specific Technologies** (US$3,500). The rules name "native message passing, resource managers, microkernel architecture, startup and boot customization, real-time services" as examples. This entry uses resource managers, message-passing priority inheritance, pulses/timers, runmasks, QNX 8.0 scheduling clusters defined by startup options, and `mkqnximage` boot snippets plus a custom mkqnximage option. **This is the best-fit bonus.**
 - Grand Prize (US$10,000) and Community Choice are open to every eligible submission.
 - Best Codelab/Tutorial (US$3,500) needs a separate codelab URL. A short "Write your first resource manager: /dev/llm" codelab is possible only if time is left after M5. It is not planned.
 

@@ -79,7 +79,7 @@ The guest has 4 vCPUs. Design target:
 | `rt_servo` control thread | cpu0 only | `SCHED_FIFO` 80 | `plat_make_thread_rt(80, 0, ...)`: `pthread_setschedparam` + `ThreadCtl(_NTO_TCTL_RUNMASK, 1<<0)` |
 | servo release | n/a | pulse at the servo's priority | `ChannelCreate` + `ConnectAttach`, `SIGEV_PULSE_INIT(&ev, coid, prio, code, 0)`, `timer_create(CLOCK_MONOTONIC, &ev, ...)`, `timer_settime` periodic, `MsgReceivePulse` in the loop |
 | servo monitor (status line) | any | low | plain thread, prints once a second from atomics |
-| `devllm` main, pool, generator, ggml workers | cpu1–3 | 10 (`on -p 10`) | `plat_restrict_cpus_inherit(mask)`: `ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT, ...)` before any thread is created, so every llama.cpp worker inherits the runmask |
+| `devllm` main, pool, generator, ggml workers | cpu1–3 | 10 (`on -p 10`) | `plat_restrict_cpus_inherit(mask)`: `pthread_cluster_set_and_inherit("llm", "llm")` before any thread is created, so every llama.cpp worker inherits the `llm` cluster (cpu1–3, defined at boot with `startup -c llm:0xe`; QNX 8.0 rejects a runmask that matches no cluster) |
 
 Why it holds, in three independent mechanisms:
 

@@ -45,7 +45,7 @@ How the code is split up, so that most of it can be built and tested before the 
 
 | Layer | Files | QNX | Linux (today) |
 |---|---|---|---|
-| Platform | `src/platform/platform.h` | `platform_qnx.c`: `ClockPeriod`, `timer_create` + `SIGEV_PULSE` + `MsgReceivePulse`, `ThreadCtl(_NTO_TCTL_RUNMASK[_GET_AND_SET_INHERIT])`, `SCHED_FIFO` | `platform_posix.c`: `clock_nanosleep(TIMER_ABSTIME)`, `sched_setaffinity`, `SCHED_FIFO` if permitted (otherwise `SCHED_OTHER`, reported as such), timer slack set to 1 ns |
+| Platform | `src/platform/platform.h` | `platform_qnx.c`: `ClockPeriod`, `timer_create` + `SIGEV_PULSE` + `MsgReceivePulse`, `ThreadCtl(_NTO_TCTL_RUNMASK)` + `pthread_cluster_set_and_inherit()` (QNX 8.0 clusters), `SCHED_FIFO` | `platform_posix.c`: `clock_nanosleep(TIMER_ABSTIME)`, `sched_setaffinity`, `SCHED_FIFO` if permitted (otherwise `SCHED_OTHER`, reported as such), timer slack set to 1 ns |
 | Device front end | `src/devllm/frontend.h` | `frontend_resmgr.c`: `resmgr_attach("/dev/llm")`, custom OCB per open, `io_read`/`io_write`, dispatch thread pool | `frontend_sock.c`: unix socket with the same protocol (`shutdown(SHUT_WR)` = "prompt finished"); there is no CUSE without root |
 | Core (portable C11) | `src/devllm/devllm.c`, `src/servo/arm.c`, `src/servo/rtstats.c` | same | same |
 | LLM | `src/llm/llm_llama.cpp` (public `llama.h` API only) | same | same |

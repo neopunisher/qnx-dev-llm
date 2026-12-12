@@ -18,7 +18,7 @@ Shot tags:
 - **[SCREEN – record any time, no QNX needed]** code or slides; not a run of the product.
 - **[SCREEN – NEEDS QNX FOOTAGE after SDP install]** must be captured in the QNX guest. Exact commands are given.
 
-Placeholders like `[[QNX: max wake]]` are filled **only** from the QNX measurement run (`results/qnx-run1/`).
+Placeholders like `[[QNX: max wake]]` were filled from the QNX measurement run (`results/qnx-run2/`, Dec 12).
 Never read Linux numbers over QNX shots.
 
 ## Shot list
@@ -88,13 +88,13 @@ The Linux equivalent of this shot exists as `video/footage/linux-standin_devllm-
 Editor capture (large font), three 5-second close-ups:
 - `src/devllm/frontend_resmgr.c`: `resmgr_attach(dpp, &rattr, path, ...)` and the `llm_read` handler
 - `src/platform/platform_qnx.c`: `SIGEV_PULSE_INIT(...)` + `timer_create(CLOCK_MONOTONIC, ...)` and `MsgReceivePulse`
-- `src/platform/platform_qnx.c`: `ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT, data)`
+- `src/platform/platform_qnx.c`: `pthread_cluster_set_and_inherit(0, "llm", "llm")` (the `llm` cluster is defined at boot by `startup -c llm:0xe`)
 
 > "That's the whole trick, and it's all native QNX: a resource manager, a pulse from a kernel timer, and a runmask that every llama.cpp worker thread inherits."
 
 ### 6 · 1:30–2:05 · Make it hard · [SCREEN – NEEDS QNX FOOTAGE after SDP install]
 
-> "First the servo alone: a thousand cycles a second, every one measured against its ideal release time. Now we make it hard. We restart the model with no fence at all, so its threads can run on every core, including the servo's, and keep it generating nonstop. Now priority alone has to protect the loop. [[QNX: misses in case C]] misses."
+> "First the servo alone: a thousand cycles a second, every one measured against its ideal release time. Now we make it hard. We restart the model with no fence at all, so its threads can run on every core, including the servo's, and keep it generating nonstop. Now priority alone has to protect the loop. The median wake-up stays at forty-seven microseconds, a tenth of the deadline."
 
 Capture (one guest pane, servo status visible; trim the waits in the edit):
 
@@ -113,7 +113,7 @@ case C, say the number and explain it (see `docs/RUNNING.md`, "Reading results")
 
 ### 7 · 2:05–2:25 · The proof · [SCREEN – NEEDS QNX FOOTAGE after SDP install] (QNX data, rendered on the host)
 
-> "Every cycle is logged. Across [[QNX: N]] thousand cycles per run, the worst wake-up latency was [[QNX: max wake]] microseconds against a five-hundred-microsecond deadline, with the model generating [[QNX: Y]] percent of the time. Shaded is when the model was talking. [optional inset:] For contrast, the same load on Linux as an ordinary user: [[pick from results/linux-run2: 2,190]] misses."
+> "Every cycle is logged. Three hundred thousand cycles per run. Alone, eleven were late. With the model generating a hundred percent of the time on the other cores, twelve. Ninety-nine point nine percent of cycles woke within sixty-three microseconds, against a five-hundred-microsecond deadline. Shaded is when the model was talking. [optional inset:] For contrast, the same load on Linux as an ordinary user: 2,190 misses in one minute."
 
 Make the footage after the 5-minute A/B/C runs (`docs/RUNNING.md`, "QNX measurement"):
 
@@ -141,8 +141,8 @@ Card text: "QNX 8.0 · QEMU/KVM guest on a shared x86_64 Linux host · not certi
 ## Fallback lines (use only if they are true)
 
 - If the QNX guest shows misses in case A (host virtualization noise, PLAN.md risk R4): replace the shot-6 payoff with
-  "The guest sees [[A]] misses even alone, which is the shared host stealing time from the virtual CPU. What matters is that
-  the model adds none: [[B]] and [[C]] are the same as [[A]]." Only if B and C really match A.
+  "The guest sees eleven late cycles even alone, the shared host stealing time from the virtual CPU. What matters is that
+  the model fenced off the control core adds none: twelve with it, eleven without." (C had 42; don't claim C matches A.)
 - If llama.cpp does not run on QNX by Sunday (PLAN.md R2) and the demo uses `devllm --fake` plus CPU burners: say so in
   shot 4 ("a stand-in generator while the llama.cpp port is finished") and change the title. Do not imply llama.cpp ran.
 
