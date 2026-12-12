@@ -1,5 +1,7 @@
 # qnx-run3: throughput mode (16 concurrent streams)
 
+> Superseded by [`qnx-run4`](../qnx-run4/README.md). The extra misses below came from the container's cgroup CPU weight, not from memory bandwidth. With the weight raised, B had 5 late cycles and A had 0.
+
 Dec 12, 2026, ~19:00 UTC, on gputy (AMD Ryzen 9 3900X), the same host as `qnx-run2`. This run answers one question: what does isolation cost once the LLM is pushed hard for throughput?
 
 ![servo wake latency with 16 LLM streams](jitter.png)

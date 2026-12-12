@@ -21,7 +21,7 @@ llama.cpp is cross-compiled for QNX 8.0 and served as a QNX resource manager at 
 
 Full write-up: [`results/qnx-run2/README.md`](results/qnx-run2/README.md).
 
-**Throughput mode.** With `--parallel 16`, devllm batches 16 readers into each forward pass. On 7 vCPUs with q4_0, aggregate generation goes from 45 to 157 tok/s (3.5×). The cost is that isolation is no longer free: in 300 s, B had 52 late cycles against 29 for A, and p99.9 rose from 65 to 96 µs. See [`results/qnx-run3/README.md`](results/qnx-run3/README.md). The headline above uses the single-stream setup.
+**Throughput mode.** With `--parallel 16`, devllm batches 16 readers into each forward pass. On 7 vCPUs with q4_0, aggregate generation goes from 45 to 169 tok/s (3.8×). Isolation holds there too, once the VM's container gets a fair share of its host cores (`--cpu-shares`, set by `docker/run-qemu.sh`). Late cycles in 300 s were A 0, B 5, C 49. See [`results/qnx-run4/README.md`](results/qnx-run4/README.md). Before that host fix (B 52 against A 29) the numbers are in [`results/qnx-run3/README.md`](results/qnx-run3/README.md).
 
 ## How it works
 
@@ -115,7 +115,7 @@ tools/plot_jitter.py   headline latency chart
 cmake/ qnx/     QNX toolchain file, cross-build, mkqnximage snippets + --clusters option
 docker/         QEMU/KVM runner image, run-qemu.sh, pin-vcpus.sh
 scripts/        qnx-demo.sh (A/B/C in the guest), linux-demo.sh (Linux stand-in)
-results/        qnx-run2 (headline), qnx-run3 (16-stream throughput), qnx-run1 (untuned host), qnx-run0, linux-run2 (stand-in)
+results/        qnx-run2 (headline), qnx-run4 (16 streams), qnx-run3 (16 streams, before the weight fix), qnx-run1 (untuned host), qnx-run0, linux-run2 (stand-in)
 ```
 
 llama.cpp is **not vendored and this is not a fork**. `qnx/build-qnx.sh` clones upstream https://github.com/ggml-org/llama.cpp at a pinned commit, and any QNX patches would live in `qnx/patches/` (none are needed).

@@ -14,6 +14,7 @@
 #      CLIENTS   concurrent llmcat loops keeping it busy (default = PARALLEL)
 #      THREADS_B / THREADS_C  llama.cpp threads (default ncpu-1 / ncpu)
 #      LOAD_CLUSTER  cluster the client loops run in for B (default llm; "" = anywhere)
+#      SCENARIOS  which cases to run (default "A B C")
 set -u
 # Internal: one client loop keeping /dev/llm busy (started below inside the llm
 # cluster with `on -c`, so the clients stay off the servo's CPU too).
@@ -87,7 +88,9 @@ run_with_llm() { # $1 = tag, $2 = avoid-cpu, $3 = threads
   echo "model: $(basename "$MODEL")  duration: ${DUR}s per scenario  servo cpu: 0  cpus: $NCPU  parallel: $PARALLEL  clients: $CLIENTS  threads B/C: $THREADS_B/$THREADS_C"
 } | tee "$OUT/env.txt"
 
-echo "== A: servo alone"; servo A_alone
-echo "== B: servo + LLM fenced off cpu0 ($THREADS_B threads)"; run_with_llm B_llm_fenced 0 "$THREADS_B"
-echo "== C: servo + LLM on all cpus ($THREADS_C threads, priority only)"; run_with_llm C_llm_unfenced -1 "$THREADS_C"
+for sc in ${SCENARIOS:-A B C}; do case $sc in
+  A) echo "== A: servo alone"; servo A_alone ;;
+  B) echo "== B: servo + LLM fenced off cpu0 ($THREADS_B threads)"; run_with_llm B_llm_fenced 0 "$THREADS_B" ;;
+  C) echo "== C: servo + LLM on all cpus ($THREADS_C threads, priority only)"; run_with_llm C_llm_unfenced -1 "$THREADS_C" ;;
+esac; done
 echo "results in $OUT"

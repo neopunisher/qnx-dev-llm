@@ -1,0 +1,4 @@
+[A_alone qnx SCHED_FIFO/80 cpu0] cycles 300000  deadline 500 us  misses 0 (skipped releases 0)
+  wake      min    40.6  mean    42.4  p50 <=   42  p99 <=   49  p99.9 <=   62  max    402.4 us
+  response  min    40.8  mean    42.6  p50 <=   43  p99 <=   49  p99.9 <=   62  max    403.1 us
+  arm max tracking error 0.917 mm

@@ -26,6 +26,19 @@
 #   QNX_RT_CORE  host core for vCPU0 (default: the last core of QNX_CPUSET).
 #             Example, 7 vCPUs with the servo alone in its own L3 complex on a
 #             Ryzen 3900X: QNX_SMP=7 QNX_CPUSET=3-8,11 QNX_RT_CORE=11
+#   QNX_CPU_SHARES  docker --cpu-shares (default 262144, the maximum, which is
+#             cgroup v2 cpu.weight 10000). Docker's default weight (100) is shared
+#             by every vCPU thread, so on each host core one vCPU counts for
+#             about 100/SMP against any other container's thread: busy host
+#             services then preempt the LLM vCPUs for up to 137 ms at a time.
+#             A QNX vCPU descheduled that way can stall the servo's vCPU too
+#             (60-120 s B runs: ~20-30 late cycles per 120 s at weight 100,
+#             0-5 at 10000). Revert on a live container with
+#             `docker update --cpu-shares 1024 qnx-qemu`.
+#   QNX_CGROUP_PARENT  e.g. qnx.slice: run the container in its own systemd
+#             slice instead of system.slice, so the host's services can be
+#             fenced off the VM cores without touching it (see
+#             docs/HOST_ISOLATION.md; that step needs root).
 #
 # Two host-side settings decide whether the guest can keep a 1 kHz deadline
 # (measured on GPU TY, see results/qnx-run2/README.md):
@@ -70,6 +83,8 @@ fi
 
 # -cpu host: AVX2/FMA visible to ggml; -smp 4: cpu0 servo, cpu1-3 llama.cpp.
 [ -n "$CPUSET" ] && run+=(--cpuset-cpus "$CPUSET")
+run+=(--cpu-shares "${QNX_CPU_SHARES:-262144}")
+[ -n "${QNX_CGROUP_PARENT:-}" ] && run+=(--cgroup-parent "$QNX_CGROUP_PARENT")
 if [ "$PIN" = 1 ] && [ -n "$CPUSET" ]; then
   # pin once QEMU has created its vCPU threads (works in both modes)
   RT_CORE=${QNX_RT_CORE:-}
