@@ -16,7 +16,9 @@ MODEL=${2:?model.gguf}
 DUR=${3:-300}
 OUT=${4:-/dev/shmem/qnx-run}
 DEV=/dev/llm
-mkdir -p "$OUT"
+mkdir -p "$OUT" 2>/dev/null   # /dev/shmem has no directories; paths still work there
+# The image starts a devllm at boot; this script runs its own per scenario.
+slay -f devllm 2>/dev/null; sleep 1
 
 prompt() {
   case $(($1 % 5)) in

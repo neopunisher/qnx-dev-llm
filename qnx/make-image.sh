@@ -2,9 +2,7 @@
 # make-image.sh - build a QNX 8.0 QEMU disk image containing our binaries and a
 # small GGUF model, using the SDP's mkqnximage tool and local/snippets.
 #
-# STATUS: UNTESTED. mkqnximage option names come from the QNX 8.0 utilities
-# reference; partition sizing options are not documented there, so check
-# `mkqnximage --help` and adjust SYS_OPTS below on first run.
+# Tested Dec 12 2026 with SDP 8.0 on GPU TY (boots under docker/run-qemu.sh).
 #
 # usage: qnx/make-image.sh MODEL.gguf [SDP_DIR] [IMAGE_DIR]
 set -euo pipefail
@@ -19,7 +17,8 @@ STAGE=$HERE/qnx/stage
 # shellcheck disable=SC1091
 source "$SDP/qnxsdp-env.sh"
 
-mkdir -p "$IMG/local/snippets"
+mkdir -p "$IMG/local/snippets" "$IMG/local/opt_scripts"
+cp "$HERE"/qnx/opt_scripts/* "$IMG/local/opt_scripts/"
 MODEL_ABS=$(readlink -f "$MODEL")
 for f in "$HERE"/qnx/snippets/*.custom; do
   sed -e "s|@STAGE@|$STAGE|g" -e "s|@MODEL@|$MODEL_ABS|g" "$f" > "$IMG/local/snippets/$(basename "$f")"
@@ -32,7 +31,10 @@ cd "$IMG"
 SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
 case "$SSH_KEY" in *.pub) ;; *) echo "SSH_KEY must be a .pub file" >&2; exit 1;; esac
 SYS_OPTS=${SYS_OPTS:-}
+# llm:0xe = CPUs 1-3, the cluster devllm --avoid-cpu 0 joins (QNX 8.0 runmasks
+# must match a cluster). Change it together with QNX_SMP if you use more vCPUs.
+LLM_CLUSTER=${LLM_CLUSTER:-llm:0xe}
 mkqnximage --type=qemu --arch=x86_64 --hostname=qnx-llm \
-  --ssh-ident="$SSH_KEY" --noprompt $SYS_OPTS --build
+  --ssh-ident="$SSH_KEY" --clusters="$LLM_CLUSTER" --noprompt $SYS_OPTS --build
 ls -la output/
 echo "image built in $IMG/output; boot it with docker/run-qemu.sh $IMG/output"

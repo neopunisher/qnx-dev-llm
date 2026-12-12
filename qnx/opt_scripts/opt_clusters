@@ -1,0 +1,52 @@
+#!/bin/bash
+# mkqnximage option: --clusters=[none|<name>:<cpumask>[,<name>:<cpumask>...]]
+# Adds scheduling clusters to the startup command line (startup-* -c).
+# QNX 8.0 only accepts a thread runmask that equals a cluster (by default _all
+# and one _cpu-N per CPU), so "every CPU but the control CPU" needs its own
+# cluster before devllm can fence llama.cpp's threads off cpu0.
+# Installed into <image dir>/local/opt_scripts by qnx/make-image.sh.
+
+. $TOOL_DIR/functions
+
+function brief() { echo "--clusters=[none|<name>:<cpumask>[,...]]"; }
+
+function help()
+{
+    brief
+    cat <<HELP
+    Extra scheduling clusters passed to the startup program with -c, for
+    example llm:0xe (CPUs 1-3). Names must not start with an underscore.
+
+    The default is none.
+HELP
+}
+
+function validate()
+{
+    [ "$OPT_CLUSTERS" = none ] && exit 0
+    IFS=, read -ra defs <<<"$OPT_CLUSTERS"
+    for d in "${defs[@]}"; do
+        if ! [[ "$d" =~ ^[A-Za-z0-9][A-Za-z0-9]*:0x[0-9a-fA-F]+$ ]]; then
+            echo "--clusters: '$d' is not <name>:<0xmask> (name must not start with _)"
+            exit 1
+        fi
+    done
+    exit 0
+}
+
+function configure()
+{
+    rm -f output/option_files/*.opt_clusters
+    if [ "$OPT_CLUSTERS" != none ]; then
+        echo "STARTUP_OPTIONS=\"-c $OPT_CLUSTERS\"" >output/option_files/options.opt_clusters
+    fi
+    exit 0
+}
+
+case "$1" in
+    brief) brief;;
+    help) help;;
+    validate) validate;;
+    configure) configure;;
+    default) echo none;;
+esac

@@ -10,8 +10,9 @@
  *                                : each release is a kernel pulse from a one-shot
  *                                  absolute timer, received with MsgReceivePulse()
  *                                  at the thread's priority
- *   - ThreadCtl(_NTO_TCTL_RUNMASK[_GET_AND_SET_INHERIT])
- *                                : pin the control thread / fence llama.cpp threads
+ *   - ThreadCtl(_NTO_TCTL_RUNMASK) : pin the control thread to one CPU
+ *   - pthread_cluster_set_and_inherit() + startup -c clusters
+ *                                : fence llama.cpp's threads off the control CPU
  *   - SCHED_FIFO priorities 1..255 (above 63 needs PROCMGR_AID_PRIORITY; root has it)
  *
  * SPDX-License-Identifier: MIT
@@ -103,31 +104,44 @@ int plat_make_thread_rt(int prio, int cpu, char *mode, size_t mode_len)
     return rt;
 }
 
+/* Find a scheduling cluster whose CPU set is exactly `mask` (system page). */
+static const char *find_cluster(uint64_t mask)
+{
+    unsigned esz = SYSPAGE_ELEMENT_SIZE(cluster);
+    unsigned n = esz ? SYSPAGE_ENTRY_SIZE(cluster) / esz : 0;
+    const char *strings = SYSPAGE_ENTRY(strings)->data;
+    for (unsigned i = 0; i < n; i++) {
+        const struct cluster_entry *c = SYSPAGE_ARRAY_IDX(cluster, i);
+        if (c->cpumask == mask)
+            return strings + c->name;
+    }
+    return NULL;
+}
+
 int plat_restrict_cpus_inherit(uint64_t mask)
 {
-    /* Runmask for this thread and the inherit mask for threads it creates,
-     * following the RMSK_* example in the ThreadCtl() reference. */
-    int ncpu = (int)_syspage_ptr->num_cpu;
-    int words = RMSK_SIZE(ncpu);
-    size_t bytes = sizeof(int) + 2u * (size_t)words * sizeof(unsigned);
-    void *data = calloc(1, bytes);
-    if (!data)
-        return -1;
-    int *rsizep = data;
-    unsigned *rmaskp = (unsigned *)(rsizep + 1);
-    unsigned *imaskp = rmaskp + words;
-    *rsizep = words;
-    for (int i = 0; i < ncpu && i < 64; i++) {
-        if (mask & (1ull << i)) {
-            RMSK_SET(i, rmaskp);
-            RMSK_SET(i, imaskp);
+    /* QNX 8.0 groups CPUs into scheduling clusters, and a runmask must equal
+     * one of them: by default _all and one _cpu-N per CPU. So "every CPU but
+     * cpu0" (0xe on 4 CPUs) is refused with EINVAL unless the image defines
+     * that set as a cluster with the startup option -c (our images use
+     * `-c llm:<mask>`, see qnx/snippets). Join the matching cluster, for this
+     * thread and every thread it creates (llama.cpp's workers). */
+    const char *name = find_cluster(mask);
+    if (name) {
+        int err = pthread_cluster_set_and_inherit(0, name, name);
+        if (err == EOK) {
+            fprintf(stderr, "[platform] joined cluster %s (cpus %#llx), inherited by new threads\n", name,
+                    (unsigned long long)mask);
+            return 0;
         }
+        fprintf(stderr, "[platform] pthread_cluster_set_and_inherit(%s): %s\n", name, strerror(err));
+        return -1;
     }
-    int rc = ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT, data);
-    if (rc == -1)
-        fprintf(stderr, "[platform] ThreadCtl(RUNMASK_INHERIT): %s\n", strerror(errno));
-    free(data);
-    return rc == -1 ? -1 : 0;
+    fprintf(stderr,
+            "[platform] no scheduling cluster has cpus %#llx; define one at boot with "
+            "startup -c name:%#llx (QNX 8.0 runmasks must match a cluster)\n",
+            (unsigned long long)mask, (unsigned long long)mask);
+    return -1;
 }
 
 struct plat_timer {
