@@ -1,0 +1,2 @@
+[C_llm_unfenced] platform=qnx cpus=4 sched=SCHED_FIFO/80 cpu0 period=1000us deadline=500us duration=300s
+[platform] release timer: one-shot absolute + TIMER_PRECISE, tick-aligned (lead 50 us)

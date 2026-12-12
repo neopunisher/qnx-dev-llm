@@ -95,6 +95,6 @@ cargo run --release --manifest-path tools/rtstat/Cargo.toml -- table results/qnx
 ```
 
 Notes:
-- Untested: steps 1–5 (no SDP yet). The equivalent Linux flow (`scripts/linux-demo.sh`) was run on Dec 10. See `results/README.md`.
+- Steps 1–5 were run on Dec 12, 2026 in the QNX 8.0 guest. Results: `results/qnx-run2/README.md`.
 - If `docker/run-qemu.sh` can't find a disk, check how `mkqnximage --run` starts QEMU (`bash -x`) and set `QNX_DISK`, `QNX_DRIVE` and `QNX_NIC` to match.
 - For the video, run the servo with its status line (no `--quiet`) in one pane and the shell in another.

@@ -1,0 +1,18 @@
+QNX 8.0 guest (KVM, 4 vCPU): A servo alone
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  299995  misses    11 (skipped    5)  wake us: p50   47.6 p99    52.2 p99.9    61.0 max    922.9  resp max    923.8  track err max 1.05 mm
+  wrote A_alone.svg
+QNX 8.0 guest (KVM, 4 vCPU): B_llm_fenced
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  299993  misses    12 (skipped    7)  wake us: p50   39.3 p99    51.8 p99.9    63.3 max    900.5  resp max    901.4  track err max 1.32 mm
+  LLM: 303 generation windows, 13608 tokens, 299.0 s generating (100% of run)
+  LLM generating cycles  298997  misses    12 (skipped    7)  wake us: p50   39.3 p99    51.5 p99.9    63.1 max    900.5  resp max    901.4  track err max 1.32 mm
+  LLM idle       cycles     996  misses     0 (skipped    0)  wake us: p50   47.3 p99    59.3 p99.9    65.6 max     70.2  resp max     71.2  track err max 0.91 mm
+  wrote B_llm_fenced.svg
+QNX 8.0 guest (KVM, 4 vCPU): C_llm_unfenced
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  299963  misses    42 (skipped   37)  wake us: p50   47.0 p99    76.3 p99.9    90.7 max    998.3  resp max    999.5  track err max 5.94 mm
+  LLM: 352 generation windows, 15807 tokens, 298.8 s generating (100% of run)
+  LLM generating cycles  298799  misses    42 (skipped   37)  wake us: p50   47.1 p99    76.3 p99.9    90.7 max    998.3  resp max    999.5  track err max 5.94 mm
+  LLM idle       cycles    1164  misses     0 (skipped    0)  wake us: p50   42.3 p99    54.0 p99.9    67.9 max     72.9  resp max     73.6  track err max 0.91 mm
+  wrote C_llm_unfenced.svg

@@ -19,8 +19,21 @@
 #             QEMU publish the TSC/LAPIC rates in the hypervisor CPUID leaf, so
 #             QNX's startup-x86 uses them instead of calibrating; a miscalibrated
 #             TSC made CLOCK_MONOTONIC and timer ticks drift apart by 0.19%)
-#   QNX_CPUSET  host cores for the container, e.g. 8-11 (default: unpinned);
-#             pinning keeps vCPU threads off busy cores (PLAN.md risk R4)
+#   QNX_CPUSET  host cores for the container (default 8-11). The 4 vCPUs are
+#             then pinned one per core by docker/pin-vcpus.sh, vCPU0 (the servo
+#             CPU) on the last core at nice -20; QNX_PIN=0 skips that.
+#   QNX_PIN   1 (default) = pin vCPUs after boot, 0 = leave them floating
+#
+# Two host-side settings decide whether the guest can keep a 1 kHz deadline
+# (measured on GPU TY, see results/qnx-run2/README.md):
+#   -overcommit cpu-pm=on   an idle vCPU executes HLT/MWAIT inside the guest
+#                           instead of exiting to KVM and sleeping on the host;
+#                           waking a halted vCPU on a loaded host cost up to
+#                           ~4 ms (case B: 1.5% misses -> 0.15%)
+#   one host core per vCPU  (pin-vcpus.sh) so QEMU's own threads and the other
+#                           vCPUs never preempt the servo's vCPU (-> ~0.01%)
+# cpu-pm=on means every vCPU thread runs at 100% of its host core even when
+# the guest is idle: give the VM cores you don't need for anything else.
 #   HEADLESS  1 = run detached, serial console to IMAGE_OUTPUT_DIR/qemu.out
 #             (container name qnx-qemu; stop with `docker rm -f qnx-qemu`)
 #
@@ -32,7 +45,8 @@ SMP=${QNX_SMP:-4}
 MEM=${QNX_MEM:-4G}
 SSH_PORT=${SSH_PORT:-2222}
 HEADLESS=${HEADLESS:-0}
-CPUSET=${QNX_CPUSET:-}
+CPUSET=${QNX_CPUSET:-8-11}
+PIN=${QNX_PIN:-1}
 CPU=${QNX_CPU:-host,+invtsc}
 
 [ -e /dev/kvm ] || { echo "/dev/kvm missing" >&2; exit 1; }
@@ -47,17 +61,22 @@ if [ "$HEADLESS" = 1 ]; then
   run=(docker run -d --name qnx-qemu)
   console=(-serial file:/work/qemu.out -display none -monitor none)
 else
-  run=(docker run --rm -it)
+  run=(docker run --rm -it --name qnx-qemu)
   console=(-nographic -serial mon:stdio)
 fi
 
 # -cpu host: AVX2/FMA visible to ggml; -smp 4: cpu0 servo, cpu1-3 llama.cpp.
 [ -n "$CPUSET" ] && run+=(--cpuset-cpus "$CPUSET")
+if [ "$PIN" = 1 ] && [ -n "$CPUSET" ]; then
+  # pin once QEMU has created its vCPU threads (works in both modes)
+  ( sleep 5; "$(dirname "$0")/pin-vcpus.sh" "${CPUSET%%-*}" >&2 ) &
+fi
 exec "${run[@]}" --device /dev/kvm \
   -p "127.0.0.1:${SSH_PORT}:${SSH_PORT}" \
   -v "$OUT":/work \
   "$IMAGE" \
   -enable-kvm -cpu "$CPU" -smp "$SMP" -m "$MEM" \
+  -overcommit cpu-pm=on -name qnx,debug-threads=on \
   -kernel /work/ifs.bin \
   -drive file=/work/disk-qemu.vmdk,if=ide,id=drv0 \
   -netdev "user,id=net0,hostfwd=tcp:0.0.0.0:${SSH_PORT}-:22" \

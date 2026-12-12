@@ -3,7 +3,7 @@
 Two paths:
 
 1. **QNX 8.0 in QEMU/KVM** (the real target). Needs the QNX SDP 8.0 from a free QNX Everywhere license.
-   **Status, Dec 10, 2026: written but untested**, because the SDP is not installed yet.
+   **Status, Dec 12, 2026: tested** (SDP 8.0, QEMU x86_64 under KVM on GPU TY).
 2. **Linux stand-in** (development and baseline numbers). Same core code with a Linux back end. Tested on gputy.
 
 | | QNX 8.0 target | Linux stand-in |
@@ -51,7 +51,7 @@ Real-time scheduling on Linux: `rt_servo` asks for `SCHED_FIFO` 80. As an unpriv
 back to `SCHED_OTHER`, and says so in every log line. That is how the committed Linux numbers were taken. Don't change
 rtprio limits on gputy without asking Carter.
 
-## Path B: QNX SDP 8.0 + QEMU (untested until the SDP is installed)
+## Path B: QNX SDP 8.0 + QEMU (tested Dec 12, 2026)
 
 ### 1. Get the SDP (Carter, by hand)
 
@@ -76,7 +76,7 @@ ls qnx/stage/bin                    # rt_servo devllm llmcat test_core (stripped
 What the script does: CMake with `-DCMAKE_TOOLCHAIN_FILE=cmake/qnx-x86_64.toolchain.cmake`
 (`qcc`/`q++`, `CMAKE_<LANG>_COMPILER_TARGET=gcc_ntox86_64`), `GGML_NATIVE=OFF` (the guest CPU is not the build CPU),
 `GGML_OPENMP=OFF` (plain pthreads on both targets), static libraries. Any llama.cpp change the port needs goes in
-`qnx/patches/` as a `.patch`; there are none yet.
+`qnx/patches/` as a `.patch`; none were needed at the pinned commit.
 
 ### 3. Build the runner image (once)
 

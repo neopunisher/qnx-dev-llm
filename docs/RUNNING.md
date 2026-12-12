@@ -3,7 +3,7 @@
 Build first (`docs/INSTALL.md`). Commands below show the QNX guest (`qnx#`) and the Linux stand-in (`linux$`).
 The programs and flags are the same on both; only the `/dev/llm` path differs.
 
-**Status, Dec 10, 2026:** every `linux$` command here has been run. Every `qnx#` command is untested until the SDP is installed.
+**Status, Dec 12, 2026:** every `linux$` command (Dec 10) and every `qnx#` command (Dec 12, QNX 8.0 guest under QEMU/KVM) here has been run. QNX results: `results/qnx-run2/README.md`.
 
 ## The programs
 

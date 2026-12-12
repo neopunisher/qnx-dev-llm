@@ -1,5 +1,5 @@
 # mkqnx6fsimg buildfile lines appended to the QNX system partition (/system).
-# @STAGE@ and @MODEL@ are substituted by qnx/make-image.sh. UNTESTED.
+# @STAGE@ and @MODEL@ are substituted by qnx/make-image.sh. Tested Dec 12 2026.
 [uid=0 gid=0 perms=0755] bin/rt_servo=@STAGE@/bin/rt_servo
 [uid=0 gid=0 perms=0755] bin/devllm=@STAGE@/bin/devllm
 [uid=0 gid=0 perms=0755] bin/llmcat=@STAGE@/bin/llmcat

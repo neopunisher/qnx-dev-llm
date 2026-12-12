@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # build-qnx.sh - cross-compile everything for QNX 8.0 x86_64 and stage it.
 #
-# STATUS: UNTESTED (written before the SDP was installed).
+# Tested Dec 12 2026 with QNX SDP 8.0 on GPU TY. No llama.cpp patches were needed
+# at the pinned commit.
 #
 # Prerequisites (see SUBMISSION.md "Blocking steps"):
 #   - QNX SDP 8.0 installed via QNX Software Center (default ~/qnx800)

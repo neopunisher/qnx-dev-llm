@@ -1,4 +1,4 @@
-# Runs (ksh) at the end of QNX startup. UNTESTED.
+# Runs (ksh) at the end of QNX startup. Tested Dec 12 2026.
 # Start the /dev/llm resource manager at normal priority (10), fenced off cpu0,
 # which is reserved for the real-time servo. `on -p` sets the priority.
 if [ -x /system/bin/devllm ] && [ -f /system/share/llm/model.gguf ]; then

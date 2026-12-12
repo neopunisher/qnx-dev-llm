@@ -51,7 +51,7 @@ How the code is split up, so that most of it can be built and tested before the 
 | LLM | `src/llm/llm_llama.cpp` (public `llama.h` API only) | same | same |
 | Programs | `rt_servo`, `devllm`, `llmcat`, `test_core` | same | same |
 | Host tooling | `tools/rtstat` (Rust, no deps) | n/a (runs on Mac/Linux) | builds and tests on Mac |
-| Build/boot | `cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`, `qnx/make-image.sh`, `qnx/snippets/*.custom`, `docker/run-qemu.sh` | UNTESTED, ready for the SDP | `docker/run-qemu.sh` KVM path checked (boots to SeaBIOS) |
+| Build/boot | `cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`, `qnx/make-image.sh`, `qnx/snippets/*.custom`, `docker/run-qemu.sh` | built and run on QNX 8.0 (Dec 12) | `docker/run-qemu.sh` KVM path checked (boots to SeaBIOS) |
 
 **`/dev/llm` protocol** (the same on both front ends): one `open()` is one exchange. `write()` adds to the prompt. The first `read()` submits it, and further reads stream tokens as they are generated, returning 0 at the end. A write-only open submits its prompt on `close()`, and that prompt becomes the "latest" job. A read-only open streams the latest job from the beginning, which is what makes `echo > /dev/llm; cat /dev/llm` work. One generator thread runs jobs in FIFO order (a llama context isn't thread-safe), while any number of readers can block. On QNX the attribute lock is released while a reader blocks, and message passing gives priority inheritance, so a pool thread serving a high-priority client runs at that client's priority.
 

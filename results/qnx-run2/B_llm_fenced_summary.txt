@@ -1,0 +1,4 @@
+[B_llm_fenced qnx SCHED_FIFO/80 cpu0] cycles 299993  deadline 500 us  misses 12 (skipped releases 7)
+  wake      min    37.3  mean    40.5  p50 <=   40  p99 <=   52  p99.9 <=   64  max    900.5 us
+  response  min    37.5  mean    40.8  p50 <=   40  p99 <=   53  p99.9 <=   65  max    901.4 us
+  arm max tracking error 1.319 mm

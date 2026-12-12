@@ -1,0 +1,18 @@
+QNX 8.0 guest, before host tuning: A
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  299758  misses   426 (skipped  242)  wake us: p50   52.3 p99    78.6 p99.9   349.1 max   1002.1  resp max   1004.2  track err max 1.76 mm
+  wrote A_alone.svg
+QNX 8.0 guest, before host tuning: B_llm_fenced
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  297378  misses  4415 (skipped 2622)  wake us: p50   47.5 p99   293.0 p99.9   885.9 max   3873.9  resp max   4104.9  track err max 1.86 mm
+  LLM: 316 generation windows, 14200 tokens, 298.9 s generating (100% of run)
+  LLM generating cycles  296242  misses  4402 (skipped 2618)  wake us: p50   47.5 p99   290.2 p99.9   885.9 max   3873.9  resp max   4104.9  track err max 1.86 mm
+  LLM idle       cycles    1136  misses    13 (skipped    4)  wake us: p50   53.5 p99   461.1 p99.9   832.3 max    899.0  resp max   1475.2  track err max 1.31 mm
+  wrote B_llm_fenced.svg
+QNX 8.0 guest, before host tuning: C_llm_unfenced
+  qnx | SCHED_FIFO/80 cpu0 | period 1000 us | deadline 500 us | 300.0 s
+  all            cycles  299688  misses   673 (skipped  312)  wake us: p50   47.2 p99   237.5 p99.9   534.4 max   1046.3  resp max   1050.5  track err max 2.32 mm
+  LLM: 333 generation windows, 14958 tokens, 298.9 s generating (100% of run)
+  LLM generating cycles  298590  misses   672 (skipped  312)  wake us: p50   47.2 p99   237.7 p99.9   534.4 max    997.0  resp max    997.9  track err max 2.32 mm
+  LLM idle       cycles    1098  misses     1 (skipped    0)  wake us: p50   44.8 p99   119.9 p99.9   452.4 max   1046.3  resp max   1050.5  track err max 1.03 mm
+  wrote C_llm_unfenced.svg

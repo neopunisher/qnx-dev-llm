@@ -1,8 +1,8 @@
 /*
  * frontend_resmgr.c - /dev/llm as a QNX Neutrino resource manager.
  *
- * STATUS: UNTESTED. Written against the QNX 8.0 resource-manager docs before
- * the SDP was installed; not yet compiled. See PLAN.md milestone M3.
+ * STATUS: built with QNX SDP 8.0 (qcc, gcc_ntox86_64) and run in a QNX 8.0
+ * x86_64 guest under QEMU/KVM, Dec 12 2026 (results/qnx-run2).
  *
  * Design:
  *   - resmgr_attach() registers /dev/llm (S_IFCHR, 0666) in the path space.

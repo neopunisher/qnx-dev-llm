@@ -1,6 +1,6 @@
 # CMake toolchain file for QNX SDP 8.0, x86_64 target (QEMU/KVM guest).
 #
-# STATUS: UNTESTED (no SDP installed when written). Use after
+# Tested Dec 12 2026 with QNX SDP 8.0 (qcc 12.2.0). Use after
 #   source ~/qnx800/qnxsdp-env.sh      # sets QNX_HOST and QNX_TARGET
 #
 #   cmake -B build-qnx -S . \

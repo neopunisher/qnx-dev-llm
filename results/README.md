@@ -42,4 +42,4 @@ I am an operator assistant built into a robot arm controller, designed to assist
 
 ## QEMU/KVM in Docker on GPU TY, Dec 10
 
-The `cartertech/qnx-qemu` image (ubuntu:24.04 + qemu-system-x86 8.2.2) runs with `--device /dev/kvm`. `info kvm` reports `kvm support: enabled`, and a diskless VM reaches SeaBIOS/iPXE. Booting QNX itself is untested (no SDP yet).
+The `cartertech/qnx-qemu` image (ubuntu:24.04 + qemu-system-x86 8.2.2) runs with `--device /dev/kvm`. `info kvm` reports `kvm support: enabled`, and a diskless VM reaches SeaBIOS/iPXE. QNX 8.0 itself booted and ran in this runner on Dec 12: see `qnx-run2/README.md`.

@@ -50,7 +50,7 @@ connect + half-close; anything else → `open(O_RDWR)`, `write`, `read` until EO
 
 ### On QNX: the resource manager
 
-`src/devllm/frontend_resmgr.c` (untested until the SDP is installed):
+`src/devllm/frontend_resmgr.c` (built and run on QNX 8.0, Dec 12, 2026):
 
 - `resmgr_attach(dpp, &rattr, "/dev/llm", _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &g_attr)` registers the path,
   `S_IFCHR | 0666`, in the process manager's path space.
