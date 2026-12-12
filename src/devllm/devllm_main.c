@@ -37,6 +37,8 @@ static void usage(const char *argv0)
             "  --system TEXT     system prompt\n"
             "  --avoid-cpu N     keep all LLM threads off CPU N (the control core); -1 = no fence\n"
             "  --token-log FILE  CSV of token timestamps for the latency analyzer\n"
+            "  --parallel N      serve up to N replies at once (continuous batching; default 1)\n"
+            "  --flash-attn 0|1  force flash attention off/on (default: llama.cpp auto)\n"
             "  --verbose         show llama.cpp logs\n",
             argv0, frontend_default_path());
 }
@@ -45,7 +47,7 @@ int main(int argc, char **argv)
 {
     const char *path = frontend_default_path();
     const char *model = NULL, *token_log_path = NULL, *system_prompt = DEFAULT_SYSTEM;
-    int fake = 0, threads = 0, ctx = 2048, max_tokens = 128, avoid_cpu = 0, verbose = 0;
+    int fake = 0, threads = 0, ctx = 2048, max_tokens = 128, avoid_cpu = 0, verbose = 0, parallel = 1, flash = -1;
     float temp = 0.0f;
 
     static const struct option opts[] = {
@@ -55,6 +57,7 @@ int main(int argc, char **argv)
         { "temp", required_argument, 0, 'T' },      { "system", required_argument, 0, 's' },
         { "avoid-cpu", required_argument, 0, 'a' }, { "token-log", required_argument, 0, 'l' },
         { "verbose", no_argument, 0, 'v' },         { "help", no_argument, 0, 'h' },
+        { "parallel", required_argument, 0, 'P' },  { "flash-attn", required_argument, 0, 'F' },
         { 0, 0, 0, 0 },
     };
     int o;
@@ -71,6 +74,8 @@ int main(int argc, char **argv)
         case 'a': avoid_cpu = atoi(optarg); break;
         case 'l': token_log_path = optarg; break;
         case 'v': verbose = 1; break;
+        case 'P': parallel = atoi(optarg); break;
+        case 'F': flash = atoi(optarg); break;
         default: usage(argv[0]); return o == 'h' ? 0 : 2;
         }
     }
@@ -92,15 +97,16 @@ int main(int argc, char **argv)
         be = llm_fake_backend(20000);
     } else {
 #ifdef CT_WITH_LLAMA
-        llm_llama_cfg_t lc = { model, threads, ctx, temp, system_prompt, verbose };
+        llm_llama_cfg_t lc = { model, threads, ctx, temp, system_prompt, verbose, parallel, flash };
         if (llm_llama_backend(&lc, &be) != 0)
             return 1;
-        fprintf(stderr, "[devllm] loaded %s (threads=%d ctx=%d)\n", model, threads, ctx);
+        fprintf(stderr, "[devllm] loaded %s (threads=%d ctx=%d parallel=%d)\n", model, threads, ctx, parallel);
 #else
         (void)temp;
         (void)verbose;
         (void)system_prompt;
         (void)ctx;
+        (void)flash;
         fprintf(stderr, "[devllm] built without llama.cpp; use --fake\n");
         return 1;
 #endif
@@ -114,7 +120,7 @@ int main(int argc, char **argv)
         else
             setvbuf(tl, NULL, _IOLBF, 0);
     }
-    devllm *d = devllm_create(be, max_tokens, tl);
+    devllm *d = devllm_create_parallel(be, max_tokens, parallel, tl);
     if (!d)
         return 1;
     int rc = frontend_run(d, path);

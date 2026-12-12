@@ -23,6 +23,9 @@
 #             then pinned one per core by docker/pin-vcpus.sh, vCPU0 (the servo
 #             CPU) on the last core at nice -20; QNX_PIN=0 skips that.
 #   QNX_PIN   1 (default) = pin vCPUs after boot, 0 = leave them floating
+#   QNX_RT_CORE  host core for vCPU0 (default: the last core of QNX_CPUSET).
+#             Example, 7 vCPUs with the servo alone in its own L3 complex on a
+#             Ryzen 3900X: QNX_SMP=7 QNX_CPUSET=3-8,11 QNX_RT_CORE=11
 #
 # Two host-side settings decide whether the guest can keep a 1 kHz deadline
 # (measured on GPU TY, see results/qnx-run2/README.md):
@@ -69,7 +72,8 @@ fi
 [ -n "$CPUSET" ] && run+=(--cpuset-cpus "$CPUSET")
 if [ "$PIN" = 1 ] && [ -n "$CPUSET" ]; then
   # pin once QEMU has created its vCPU threads (works in both modes)
-  ( sleep 5; "$(dirname "$0")/pin-vcpus.sh" "${CPUSET%%-*}" >&2 ) &
+  RT_CORE=${QNX_RT_CORE:-}
+  ( sleep 5; "$(dirname "$0")/pin-vcpus.sh" "${CPUSET%%[-,]*}" "$SMP" $RT_CORE >&2 ) &
 fi
 exec "${run[@]}" --device /dev/kvm \
   -p "127.0.0.1:${SSH_PORT}:${SSH_PORT}" \

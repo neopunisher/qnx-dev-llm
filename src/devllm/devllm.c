@@ -21,6 +21,7 @@ struct devllm_job {
     size_t out_len, out_cap;
     int done;
     int ntok;
+    uint64_t t0;       /* generation start (batched mode) */
     devllm_job *next;  /* queue link */
     devllm *d;
 };
@@ -39,6 +40,7 @@ struct devllm {
     pthread_t worker;
     devllm_stats_t stats;
     pthread_mutex_t log_mu;
+    int parallel;
 };
 
 struct devllm_session {
@@ -123,9 +125,57 @@ out:;
     return stop;
 }
 
+/* --- continuous batching: callbacks for llm_backend_t.run_batched --- */
+static const char *batch_next(void *ctx, int block, void **user)
+{
+    devllm *d = ctx;
+    pthread_mutex_lock(&d->mu);
+    while (block && !d->q_head && !d->stopping)
+        pthread_cond_wait(&d->work_cv, &d->mu);
+    if (d->stopping || !d->q_head) {
+        pthread_mutex_unlock(&d->mu);
+        return NULL;
+    }
+    devllm_job *j = d->q_head;
+    d->q_head = j->next;
+    if (!d->q_head)
+        d->q_tail = NULL;
+    j->next = NULL;
+    d->stats.queued--;
+    d->stats.busy++;
+    pthread_mutex_unlock(&d->mu);
+    j->t0 = now_ns();
+    tlog(d, j->id, "start", 0);
+    *user = j;
+    return j->prompt;
+}
+
+static void batch_done(void *ctx, void *user, int n)
+{
+    devllm *d = ctx;
+    devllm_job *j = user;
+    uint64_t dt = now_ns() - j->t0;
+    tlog(d, j->id, "end", n);
+    fprintf(stderr, "[devllm] job %llu: %d tokens in %.2fs (%.1f tok/s)\n", (unsigned long long)j->id, n,
+            dt / 1e9, n > 0 ? n / (dt / 1e9) : 0.0);
+    pthread_mutex_lock(&d->mu);
+    j->done = 1;
+    d->stats.busy--;
+    d->stats.jobs_done++;
+    d->stats.gen_ns += dt;
+    pthread_cond_broadcast(&d->out_cv);
+    job_put_locked(j); /* queue's reference */
+    pthread_mutex_unlock(&d->mu);
+}
+
 static void *worker_main(void *arg)
 {
     devllm *d = arg;
+    if (d->parallel > 1 && d->be.run_batched) {
+        llm_batch_io_t io = { batch_next, batch_done, emit_cb, d };
+        d->be.run_batched(d->be.impl, d->parallel, d->max_tokens, &io);
+        return NULL;
+    }
     pthread_mutex_lock(&d->mu);
     for (;;) {
         while (!d->q_head && !d->stopping)
@@ -162,10 +212,16 @@ static void *worker_main(void *arg)
 
 devllm *devllm_create(llm_backend_t backend, int max_tokens, FILE *token_log)
 {
+    return devllm_create_parallel(backend, max_tokens, 1, token_log);
+}
+
+devllm *devllm_create_parallel(llm_backend_t backend, int max_tokens, int parallel, FILE *token_log)
+{
     devllm *d = calloc(1, sizeof *d);
     if (!d)
         return NULL;
     d->be = backend;
+    d->parallel = parallel > 0 ? parallel : 1;
     d->max_tokens = max_tokens > 0 ? max_tokens : 128;
     d->token_log = token_log;
     d->next_id = 1;
@@ -378,6 +434,6 @@ static int fake_generate(void *impl, const char *prompt, int max_tokens, llm_emi
 
 llm_backend_t llm_fake_backend(unsigned word_delay_us)
 {
-    llm_backend_t b = { "fake", (void *)(uintptr_t)word_delay_us, fake_generate, NULL };
+    llm_backend_t b = { "fake", (void *)(uintptr_t)word_delay_us, fake_generate, NULL, NULL };
     return b;
 }

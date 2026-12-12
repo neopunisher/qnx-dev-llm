@@ -15,6 +15,8 @@ typedef struct {
     float temperature;      /* 0 = greedy */
     const char *system_prompt;
     int verbose;            /* pass llama.cpp logs through */
+    int n_parallel;         /* concurrent replies (continuous batching); <= 1 = one at a time */
+    int flash_attn;         /* 1 on, 0 off, -1 llama.cpp default (auto) */
 } llm_llama_cfg_t;
 
 /* Load the model. Returns 0 and fills *out on success. */

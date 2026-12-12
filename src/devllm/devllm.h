@@ -35,11 +35,28 @@ extern "C" {
 /* Called by a backend for every generated piece of text. Return nonzero to stop. */
 typedef int (*llm_emit_fn)(void *user, const char *piece, size_t len);
 
+/*
+ * Continuous batching (optional). The backend runs up to `max_seqs` replies at
+ * once, decoding one token for every active reply per step, which reuses each
+ * weight read from memory across replies. It pulls work with `next` (blocking
+ * only when it has nothing active; NULL means stop) and reports each finished
+ * reply with `done`.
+ */
+typedef struct {
+    /* Returns the next prompt and sets *user, or NULL to stop. */
+    const char *(*next)(void *ctx, int block, void **user);
+    void (*done)(void *ctx, void *user, int ntok);
+    llm_emit_fn emit;
+    void *ctx;
+} llm_batch_io_t;
+
 typedef struct {
     const char *name;
     void *impl;
     /* Generate a reply to `prompt`; returns tokens generated or -1. */
     int (*generate)(void *impl, const char *prompt, int max_tokens, llm_emit_fn emit, void *user);
+    /* Optional: serve the queue with up to max_seqs concurrent replies until next() returns NULL. */
+    int (*run_batched)(void *impl, int max_seqs, int max_tokens, const llm_batch_io_t *io);
     void (*destroy)(void *impl);
 } llm_backend_t;
 
@@ -55,6 +72,9 @@ typedef struct devllm_session devllm_session;
  * queued/start/token/end. The RT analyzer overlays these on latency plots.
  */
 devllm *devllm_create(llm_backend_t backend, int max_tokens, FILE *token_log);
+/* Like devllm_create; parallel > 1 serves up to that many replies at once when
+ * the backend supports run_batched (otherwise jobs run one at a time). */
+devllm *devllm_create_parallel(llm_backend_t backend, int max_tokens, int parallel, FILE *token_log);
 void devllm_destroy(devllm *d);
 
 /* Low-level job API. Returned jobs carry one reference; release with put. */
