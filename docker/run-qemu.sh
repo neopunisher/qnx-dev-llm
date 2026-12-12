@@ -13,19 +13,21 @@
 # user networking with guest :22 forwarded to the host.
 #
 # Env overrides:
-#   QNX_SMP   vCPUs (default 4)        QNX_MEM  RAM (default 4G)
+#   QNX_SMP   vCPUs (default 7)        QNX_MEM  RAM (default 6G)
 #   SSH_PORT  host port -> guest :22 (default 2222, bound to 127.0.0.1)
 #   QNX_CPU   QEMU -cpu value (default host,+invtsc: an invariant TSC makes
 #             QEMU publish the TSC/LAPIC rates in the hypervisor CPUID leaf, so
 #             QNX's startup-x86 uses them instead of calibrating; a miscalibrated
 #             TSC made CLOCK_MONOTONIC and timer ticks drift apart by 0.19%)
-#   QNX_CPUSET  host cores for the container (default 8-11). The 4 vCPUs are
-#             then pinned one per core by docker/pin-vcpus.sh, vCPU0 (the servo
-#             CPU) on the last core at nice -20; QNX_PIN=0 skips that.
+#   QNX_CPUSET  host cores for the container (default 3-8,11, for a Ryzen 9
+#             3900X: L3 complexes are cores 0-2, 3-5, 6-8, 9-11). The vCPUs are
+#             pinned one per core by docker/pin-vcpus.sh, vCPU0 (the servo CPU)
+#             alone on QNX_RT_CORE at nice -20; QNX_PIN=0 skips that.
 #   QNX_PIN   1 (default) = pin vCPUs after boot, 0 = leave them floating
-#   QNX_RT_CORE  host core for vCPU0 (default: the last core of QNX_CPUSET).
-#             Example, 7 vCPUs with the servo alone in its own L3 complex on a
-#             Ryzen 3900X: QNX_SMP=7 QNX_CPUSET=3-8,11 QNX_RT_CORE=11
+#   QNX_RT_CORE  host core for vCPU0 (default 11 with the default cpuset, i.e.
+#             the servo alone in its own L3 complex; otherwise the last core).
+#             The earlier 4-vCPU setup (results/qnx-run2) was
+#             QNX_SMP=4 QNX_MEM=4G QNX_CPUSET=8-11 with an llm:0xe image.
 #   QNX_CPU_SHARES  docker --cpu-shares (default 262144, the maximum, which is
 #             cgroup v2 cpu.weight 10000). Docker's default weight (100) is shared
 #             by every vCPU thread, so on each host core one vCPU counts for
@@ -57,11 +59,11 @@
 set -euo pipefail
 OUT=$(readlink -f "${1:?mkqnximage output dir}"); shift
 IMAGE=${QNX_QEMU_IMAGE:-cartertech/qnx-qemu}
-SMP=${QNX_SMP:-4}
-MEM=${QNX_MEM:-4G}
+SMP=${QNX_SMP:-7}
+MEM=${QNX_MEM:-6G}
 SSH_PORT=${SSH_PORT:-2222}
 HEADLESS=${HEADLESS:-0}
-CPUSET=${QNX_CPUSET:-8-11}
+CPUSET=${QNX_CPUSET:-3-8,11}
 PIN=${QNX_PIN:-1}
 CPU=${QNX_CPU:-host,+invtsc}
 
@@ -81,13 +83,14 @@ else
   console=(-nographic -serial mon:stdio)
 fi
 
-# -cpu host: AVX2/FMA visible to ggml; -smp 4: cpu0 servo, cpu1-3 llama.cpp.
+# -cpu host: AVX2/FMA visible to ggml; cpu0 = servo, cpu1..N-1 = llama.cpp.
 [ -n "$CPUSET" ] && run+=(--cpuset-cpus "$CPUSET")
 run+=(--cpu-shares "${QNX_CPU_SHARES:-262144}")
 [ -n "${QNX_CGROUP_PARENT:-}" ] && run+=(--cgroup-parent "$QNX_CGROUP_PARENT")
 if [ "$PIN" = 1 ] && [ -n "$CPUSET" ]; then
   # pin once QEMU has created its vCPU threads (works in both modes)
   RT_CORE=${QNX_RT_CORE:-}
+  [ -z "$RT_CORE" ] && [ "$CPUSET" = 3-8,11 ] && RT_CORE=11
   ( sleep 5; "$(dirname "$0")/pin-vcpus.sh" "${CPUSET%%[-,]*}" "$SMP" $RT_CORE >&2 ) &
 fi
 exec "${run[@]}" --device /dev/kvm \

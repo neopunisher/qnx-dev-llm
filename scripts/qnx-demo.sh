@@ -4,13 +4,15 @@
 # Same method as scripts/linux-demo.sh: servo at 1 kHz, 500 us deadline,
 # SCHED_FIFO 80, pinned to cpu0; DURATION seconds per scenario:
 #   A  servo alone                                        (baseline)
-#   B  servo + LLM generating, 3 threads fenced off cpu0  (runmask)
-#   C  servo + LLM generating, 4 threads on every cpu     (priority only)
+#   B  servo + LLM generating, ncpu-1 threads fenced off cpu0 (llm cluster)
+#   C  servo + LLM generating, ncpu threads on every cpu      (priority only)
 # In C one llama.cpp thread must share cpu0 with the servo, so only the QNX
-# scheduler's priority rules keep the servo on time.
+# scheduler's priority rules keep the servo on time. By default devllm serves
+# 16 concurrent replies (continuous batching) and 16 llmcat loops keep it busy.
 #
 # usage (in the guest): sh qnx-demo.sh BIN_DIR MODEL.gguf [DURATION_S] [OUT_DIR]
-# env: PARALLEL  concurrent replies in devllm (continuous batching, default 1)
+# env: PARALLEL  concurrent replies in devllm (continuous batching, default 16;
+#                1 reproduces the single-stream runs qnx-run1/qnx-run2)
 #      CLIENTS   concurrent llmcat loops keeping it busy (default = PARALLEL)
 #      THREADS_B / THREADS_C  llama.cpp threads (default ncpu-1 / ncpu)
 #      LOAD_CLUSTER  cluster the client loops run in for B (default llm; "" = anywhere)
@@ -38,7 +40,7 @@ DUR=${3:-300}
 OUT=${4:-/dev/shmem/qnx-run}
 DEV=/dev/llm
 NCPU=$(pidin info | grep -c '^Processor')
-PARALLEL=${PARALLEL:-1}
+PARALLEL=${PARALLEL:-16}
 CLIENTS=${CLIENTS:-$PARALLEL}
 THREADS_B=${THREADS_B:-$((NCPU - 1))}
 THREADS_C=${THREADS_C:-$NCPU}

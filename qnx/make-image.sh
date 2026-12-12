@@ -8,7 +8,7 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-MODEL=${1:?path to a small GGUF model (qwen2.5-0.5b-instruct-q4_k_m.gguf is ~470 MB)}
+MODEL=${1:?path to a small GGUF model (qwen2.5-0.5b-instruct-q4_0.gguf, ~430 MB)}
 SDP=${2:-$HOME/qnx800}
 IMG=${3:-$HOME/hackathons/qnx/image}
 STAGE=$HERE/qnx/stage
@@ -25,15 +25,17 @@ for f in "$HERE"/qnx/snippets/*.custom; do
 done
 
 cd "$IMG"
-# 4 vCPUs: cpu0 for the servo, 1-3 for llama.cpp. SSH key lets scripts log in as root.
+# cpu0 for the servo, cpu1..N-1 for llama.cpp. SSH key lets scripts log in as root.
 # --ssh-ident takes the PUBLIC key; mkqnximage copies that file verbatim into
 # /data/home/root/.ssh/authorized_keys, so never pass the private key here.
 SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
 case "$SSH_KEY" in *.pub) ;; *) echo "SSH_KEY must be a .pub file" >&2; exit 1;; esac
 SYS_OPTS=${SYS_OPTS:-}
-# llm:0xe = CPUs 1-3, the cluster devllm --avoid-cpu 0 joins (QNX 8.0 runmasks
-# must match a cluster). Change it together with QNX_SMP if you use more vCPUs.
-LLM_CLUSTER=${LLM_CLUSTER:-llm:0xe}
+# The "llm" cluster = CPUs 1..N-1, the cluster devllm --avoid-cpu 0 joins (QNX 8.0
+# runmasks must match a cluster). N must match QNX_SMP in docker/run-qemu.sh:
+# default 7 (llm:0x7e); the earlier 4-vCPU setup used QNX_SMP=4 (llm:0xe).
+SMP=${QNX_SMP:-7}
+LLM_CLUSTER=${LLM_CLUSTER:-llm:$(printf '0x%x' $(( (1 << SMP) - 2 )))}
 mkqnximage --type=qemu --arch=x86_64 --hostname=qnx-llm \
   --ssh-ident="$SSH_KEY" --clusters="$LLM_CLUSTER" --noprompt $SYS_OPTS --build
 ls -la output/

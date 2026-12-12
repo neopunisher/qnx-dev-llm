@@ -3,9 +3,11 @@
 # host core, and put the servo's vCPU (CPU 0) alone on the last core at nice -20.
 #
 # usage: docker/pin-vcpus.sh FIRST_HOST_CORE [NUM_VCPUS] [RT_HOST_CORE]
-#   defaults 8, 4 and FIRST+N-1: vCPU1-3 -> host 8,9,10, vCPU0 -> host 11,
-#   QEMU's other threads -> 8-10. vCPU k>=1 goes to host core FIRST+k-1.
-#   RT_HOST_CORE puts vCPU0 elsewhere, e.g. alone in its own L3 complex (CCX).
+#   defaults 3, 7 and 11: vCPU1-6 -> host 3..8, vCPU0 -> host 11 (alone in its
+#   own L3 complex on a Ryzen 3900X), QEMU's other threads -> 3-8.
+#   vCPU k>=1 goes to host core FIRST+k-1; without RT_HOST_CORE (and with
+#   non-default FIRST/N) vCPU0 takes FIRST+N-1. The 4-vCPU setup of
+#   results/qnx-run2 was `pin-vcpus.sh 8 4`.
 #
 # Why: on a shared KVM host a vCPU thread is an ordinary Linux thread. If the
 # servo's vCPU shares host cores with QEMU's I/O thread, the other vCPUs or
@@ -15,9 +17,9 @@
 # minute; with this pinning, 0-7. Uses `docker exec --privileged` because
 # taskset/renice on the container's root-owned threads need CAP_SYS_NICE.
 set -euo pipefail
-FIRST=${1:-8}
-N=${2:-4}
-RTC=${3:-$((FIRST + N - 1))}
+FIRST=${1:-3}
+N=${2:-7}
+RTC=${3:-$([ "$FIRST" = 3 ] && [ "$N" = 7 ] && echo 11 || echo $((FIRST + N - 1)))}
 NAME=${QNX_CONTAINER:-qnx-qemu}
 docker exec --privileged -i "$NAME" sh -s "$FIRST" "$N" "$RTC" <<'IN'
 F=$1; N=$2; RT=$3; REST="$F-$((F + N - 2))"

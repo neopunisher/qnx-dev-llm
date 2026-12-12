@@ -1,9 +1,10 @@
 # Runs (ksh) at the end of QNX startup. Tested Dec 12 2026.
 # Start the /dev/llm resource manager at normal priority (10), fenced off cpu0,
 # which is reserved for the real-time servo. `on -p` sets the priority.
+# --parallel 16: up to 16 readers are answered together (continuous batching).
 if [ -x /system/bin/devllm ] && [ -f /system/share/llm/model.gguf ]; then
     on -p 10 /system/bin/devllm --model /system/share/llm/model.gguf \
-        --avoid-cpu 0 --max-tokens 128 --token-log /data/devllm_tokens.csv \
+        --avoid-cpu 0 --max-tokens 128 --parallel 16 --token-log /data/devllm_tokens.csv \
         > /data/devllm.log 2>&1 &
     waitfor /dev/llm 60 && echo "/dev/llm is up"
 fi
