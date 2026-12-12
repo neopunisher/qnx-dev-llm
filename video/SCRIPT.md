@@ -18,7 +18,7 @@ Shot tags:
 - **[SCREEN – record any time, no QNX needed]** code or slides; not a run of the product.
 - **[SCREEN – NEEDS QNX FOOTAGE after SDP install]** must be captured in the QNX guest. Exact commands are given.
 
-Placeholders like `[[QNX: max wake]]` were filled from the QNX measurement run (`results/qnx-run2/`, Dec 12).
+Numbers come from the QNX measurement run `results/qnx-run4/` (Dec 12): 7 vCPUs, `/dev/llm` serving 16 clients at 169 tok/s; late cycles A 0, B 5, C 49 of 300,000.
 Never read Linux numbers over QNX shots.
 
 ## Shot list
@@ -48,10 +48,11 @@ ssh -p 2222 root@127.0.0.1
 uname -a                                   # must show QNX ... 8.0.x ... x86_64
 # right pane
 ssh -p 2222 root@127.0.0.1
-on -p 10 /data/devllm --model /data/model.gguf --avoid-cpu 0 --token-log /data/tokens_demo.csv > /data/devllm.log 2>&1 &
+# devllm is already running: the image starts it at boot (--avoid-cpu 0 --parallel 16)
 waitfor /dev/llm 60
-(while true; do /data/llmcat "Describe inverse kinematics briefly." >/dev/null; done) & LOAD=$!
-/data/rt_servo --cpu 0 --prio 80 --duration-s 120 --label live
+load() { i=0; while [ $i -lt 16 ]; do on -c llm sh -c 'while :; do /system/bin/llmcat "Describe inverse kinematics briefly." >/dev/null; done' & i=$((i+1)); done; }
+load                                       # 16 clients, kept off cpu0 like the model
+/system/bin/rt_servo --cpu 0 --prio 80 --duration-s 120 --label live
 ```
 
 Use the 12 seconds where both panes are readable. Cut on a status line that reads `misses=0`. If it doesn't read 0,
@@ -65,7 +66,7 @@ Use the 12 seconds where both panes are readable. Cut on a status line that read
 
 Render for the edit: `rsvg-convert -w 3840 -b white site/charts/architecture.svg > /tmp/architecture.png`, then pan/zoom in the editor.
 
-> "llama.cpp is cross-compiled with the QNX SDP and wrapped as a resource manager, so the model is just a file: slash-dev-slash-L-L-M. The servo owns core zero at FIFO priority eighty and is released by a kernel timer pulse. The model's threads run at priority ten, fenced onto the other cores with a runmask."
+> "llama.cpp is cross-compiled with the QNX SDP and wrapped as a resource manager, so the model is just a file: slash-dev-slash-L-L-M. The servo owns core zero at FIFO priority eighty and is released by a kernel timer pulse. The model's threads run at priority ten, fenced onto the other six cores by a scheduling cluster defined at boot."
 
 ### 4 · 0:48–1:15 · The model is a file · [SCREEN – NEEDS QNX FOOTAGE after SDP install]
 
@@ -78,7 +79,7 @@ uname -a
 ls -l /dev/llm
 pidin -p devllm                       # shows devllm threads and their priorities (10)
 echo "Is joint 2 tracking its setpoint?" > /dev/llm ; cat /dev/llm
-/data/llmcat -t "List three checks before enabling a robot arm."
+/system/bin/llmcat -t "List three checks before enabling a robot arm."
 ```
 
 The Linux equivalent of this shot exists as `video/footage/linux-standin_devllm-exchange.mp4` for timing only. **Do not use it in the video.**
@@ -88,24 +89,24 @@ The Linux equivalent of this shot exists as `video/footage/linux-standin_devllm-
 Editor capture (large font), three 5-second close-ups:
 - `src/devllm/frontend_resmgr.c`: `resmgr_attach(dpp, &rattr, path, ...)` and the `llm_read` handler
 - `src/platform/platform_qnx.c`: `SIGEV_PULSE_INIT(...)` + `timer_create(CLOCK_MONOTONIC, ...)` and `MsgReceivePulse`
-- `src/platform/platform_qnx.c`: `pthread_cluster_set_and_inherit(0, "llm", "llm")` (the `llm` cluster is defined at boot by `startup -c llm:0xe`)
+- `src/platform/platform_qnx.c`: `pthread_cluster_set_and_inherit(0, "llm", "llm")` (the `llm` cluster is defined at boot by `startup -c llm:0x7e`)
 
 > "That's the whole trick, and it's all native QNX: a resource manager, a pulse from a kernel timer, and a runmask that every llama.cpp worker thread inherits."
 
 ### 6 · 1:30–2:05 · Make it hard · [SCREEN – NEEDS QNX FOOTAGE after SDP install]
 
-> "First the servo alone: a thousand cycles a second, every one measured against its ideal release time. Now we make it hard. We restart the model with no fence at all, so its threads can run on every core, including the servo's, and keep it generating nonstop. Now priority alone has to protect the loop. The median wake-up stays at forty-seven microseconds, a tenth of the deadline."
+> "First the servo alone: a thousand cycles a second, every one measured against its ideal release time. Now we make it hard. We restart the model with no fence at all, so its threads can run on every core, including the servo's, and keep it generating nonstop. Now priority alone has to protect the loop. The median wake-up stays at about fifty microseconds, a tenth of the deadline."
 
 Capture (one guest pane, servo status visible; trim the waits in the edit):
 
 ```sh
-kill $LOAD 2>/dev/null ; slay devllm          # clean start: stop the shot-1 load loop and server
-/data/rt_servo --cpu 0 --prio 80 --duration-s 15 --label A_live
-on -p 10 /data/devllm --model /data/model.gguf --avoid-cpu -1 --token-log /data/tokens_Clive.csv > /data/devllm.log 2>&1 &
+slay -f sh llmcat 2>/dev/null; slay devllm      # clean start: stop the shot-1 clients and server (run from a fresh ssh)
+/system/bin/rt_servo --cpu 0 --prio 80 --duration-s 15 --label A_live
+on -p 10 /system/bin/devllm --model /system/share/llm/model.gguf --avoid-cpu -1 --threads 7 --parallel 16 > /dev/shmem/devllm.log 2>&1 &
 waitfor /dev/llm 60
-(while true; do /data/llmcat "Describe inverse kinematics briefly." >/dev/null; done) & LOAD=$!
+i=0; while [ $i -lt 16 ]; do sh -c 'while :; do /system/bin/llmcat "Describe inverse kinematics briefly." >/dev/null; done' & i=$((i+1)); done
 pidin -p devllm | head                         # optional: threads on all CPUs, prio 10
-/data/rt_servo --cpu 0 --prio 80 --duration-s 20 --label C_live
+/system/bin/rt_servo --cpu 0 --prio 80 --duration-s 20 --label C_live
 ```
 
 Optionally show `top` or `pidin` in a second pane to prove the LLM is busy on all cores. If the status line shows misses in
@@ -113,21 +114,21 @@ case C, say the number and explain it (see `docs/RUNNING.md`, "Reading results")
 
 ### 7 · 2:05–2:25 · The proof · [SCREEN – NEEDS QNX FOOTAGE after SDP install] (QNX data, rendered on the host)
 
-> "Every cycle is logged. Three hundred thousand cycles per run. Alone, eleven were late. With the model generating a hundred percent of the time on the other cores, twelve. Ninety-nine point nine percent of cycles woke within sixty-three microseconds, against a five-hundred-microsecond deadline. Shaded is when the model was talking. [optional inset:] For contrast, the same load on Linux as an ordinary user: 2,190 misses in one minute."
+> "Every cycle is logged. Three hundred thousand cycles per run. Alone: zero late. With the model answering sixteen clients at once on the other cores, a hundred and sixty-nine tokens a second, five late, out of three hundred thousand. Ninety-nine point nine percent of cycles woke within eighty-four microseconds, against a five-hundred-microsecond deadline. Let the model onto the servo's core and it's forty-nine: that's why the fence matters. [optional inset:] For contrast, the same load on Linux as an ordinary user: 2,190 misses in one minute."
 
 Make the footage after the 5-minute A/B/C runs (`docs/RUNNING.md`, "QNX measurement"):
 
 ```sh
-# on the host, after scp of the guest logs into results/qnx-run1/
+# on the host, after scp of the guest logs into results/qnx-run4/
 for c in A B C; do
   cargo run --release --manifest-path tools/rtstat/Cargo.toml -- report \
-    --cycles results/qnx-run1/${c}_cycles.csv $( [ $c != A ] && echo --tokens results/qnx-run1/tokens_${c}.csv ) \
-    --svg results/qnx-run1/${c}.svg --title "QNX 8.0 guest: case $c"
+    --cycles results/qnx-run4/${c}_*_cycles.csv $( [ $c != A ] && echo --tokens results/qnx-run4/${c}_*_tokens.csv ) \
+    --svg results/qnx-run4/${c}.svg --title "QNX 8.0 guest: case $c"
 done
-cargo run --release --manifest-path tools/rtstat/Cargo.toml -- table results/qnx-run1/*_cycles.csv
+cargo run --release --manifest-path tools/rtstat/Cargo.toml -- table results/qnx-run4/*_cycles.csv
 uv run video/tools/render_charts.py video/footage/qnx_rtstat-timelines-ABC.mp4 --qnx \
   --banner "QNX 8.0 GUEST (QEMU/KVM)" --caption "rtstat timelines, results/qnx-run1. KVM guest on a shared Linux host." \
-  "A: servo alone=results/qnx-run1/A.svg" "B: + LLM fenced=results/qnx-run1/B.svg" "C: + LLM on every core=results/qnx-run1/C.svg"
+  "A: servo alone=results/qnx-run4/A.svg" "B: + LLM fenced=results/qnx-run4/B.svg" "C: + LLM on every core=results/qnx-run4/C.svg"
 ```
 
 The inset, if used, is `video/footage/linux-standin_rtstat-timelines-ABC.mp4` from 13.0 s to 19.5 s (case C), with its orange banner kept.
@@ -140,9 +141,10 @@ Card text: "QNX 8.0 · QEMU/KVM guest on a shared x86_64 Linux host · not certi
 
 ## Fallback lines (use only if they are true)
 
-- If the QNX guest shows misses in case A (host virtualization noise, PLAN.md risk R4): replace the shot-6 payoff with
-  "The guest sees eleven late cycles even alone, the shared host stealing time from the virtual CPU. What matters is that
-  the model fenced off the control core adds none: twelve with it, eleven without." (C had 42; don't claim C matches A.)
+- If a live take shows misses in case A or B (host virtualization noise): say the number, then "the shared host stealing
+  time from a virtual CPU; in the five-minute runs it was zero alone and five with the model". Don't claim B is zero,
+  and don't claim C matches A (C had 49).
+- Speed wording: "169 tokens a second" is the aggregate over 16 concurrent clients. One client alone gets about 60.
 - If llama.cpp does not run on QNX by Sunday (PLAN.md R2) and the demo uses `devllm --fake` plus CPU burners: say so in
   shot 4 ("a stand-in generator while the llama.cpp port is finished") and change the title. Do not imply llama.cpp ran.
 

@@ -3,7 +3,7 @@
 Build first (`docs/INSTALL.md`). Commands below show the QNX guest (`qnx#`) and the Linux stand-in (`linux$`).
 The programs and flags are the same on both; only the `/dev/llm` path differs.
 
-**Status, Dec 12, 2026:** every `linux$` command (Dec 10) and every `qnx#` command (Dec 12, QNX 8.0 guest under QEMU/KVM) here has been run. QNX results: `results/qnx-run2/README.md`.
+**Status, Dec 12, 2026:** every `linux$` command (Dec 10) and every `qnx#` command (Dec 12, QNX 8.0 guest under QEMU/KVM) here has been run. QNX results: `results/qnx-run4/README.md` (headline), with earlier runs in `results/`.
 
 ## The programs
 
@@ -82,38 +82,33 @@ and `*_answers.txt` into the output directory. The servo core defaults to the la
 
 ### QNX measurement (5 minutes each)
 
+`scripts/qnx-demo.sh` runs all three cases in the guest, as in `results/qnx-run4`. By default devllm answers 16
+clients at once (`--parallel 16`), 16 `llmcat` loops keep it busy, and B uses 6 threads fenced into the `llm`
+cluster while C uses 7 threads on every CPU. `PARALLEL=1` reproduces the single-stream runs, and `SCENARIOS="A B"`
+picks cases.
+
 ```sh
-qnx# slay devllm 2>/dev/null
-qnx# /data/rt_servo --cpu 0 --prio 80 --duration-s 300 --label A --log /data/A_cycles.csv --hist /data/A_hist.csv
-qnx# on -p 10 /data/devllm --model /data/model.gguf --avoid-cpu 0 --token-log /data/tokens_B.csv > /data/devllm_B.log 2>&1 &
-qnx# waitfor /dev/llm 60
-qnx# (while true; do /data/llmcat "Describe inverse kinematics briefly." >/dev/null; done) & LOAD=$!
-qnx# /data/rt_servo --cpu 0 --prio 80 --duration-s 300 --label B --log /data/B_cycles.csv --hist /data/B_hist.csv
-qnx# kill $LOAD ; slay devllm
-qnx# on -p 10 /data/devllm --model /data/model.gguf --avoid-cpu -1 --token-log /data/tokens_C.csv > /data/devllm_C.log 2>&1 &
-qnx# waitfor /dev/llm 60
-qnx# (while true; do /data/llmcat "Describe inverse kinematics briefly." >/dev/null; done) & LOAD=$!
-qnx# /data/rt_servo --cpu 0 --prio 80 --duration-s 300 --label C --log /data/C_cycles.csv --hist /data/C_hist.csv
-qnx# kill $LOAD ; slay devllm
+host$ scp -P 2222 scripts/qnx-demo.sh root@127.0.0.1:/data/home/root/
+qnx#  sh /data/home/root/qnx-demo.sh /system/bin /system/share/llm/model.gguf 300 /dev/shmem/qnx-run
 ```
 
 On the host:
 
 ```sh
-mkdir -p results/qnx-run1
-scp -P 2222 'root@127.0.0.1:/data/*.csv' 'root@127.0.0.1:/data/*.log' results/qnx-run1/
-ssh -p 2222 root@127.0.0.1 'uname -a; pidin info' > results/qnx-run1/env.txt    # record what the guest was
-for c in A B C; do
-  tok=; [ $c != A ] && tok="--tokens results/qnx-run1/tokens_$c.csv"
-  tools/rtstat/target/release/rtstat report --cycles results/qnx-run1/${c}_cycles.csv $tok \
-    --svg results/qnx-run1/$c.svg --title "QNX 8.0 guest: case $c"
-done | tee results/qnx-run1/rtstat-report.txt
-tools/rtstat/target/release/rtstat table results/qnx-run1/*_cycles.csv | tee results/qnx-run1/table.md
+mkdir -p results/my-run
+scp -P 2222 'root@127.0.0.1:/dev/shmem/qnx-run/*' results/my-run/
+tools/rtstat/target/release/rtstat table results/my-run/*_cycles.csv | tee results/my-run/table.md
+tools/rtstat/target/release/rtstat report results/my-run/*_cycles.csv > results/my-run/rtstat-report.txt
+python3 tools/tokrate.py results/my-run/*_tokens.csv          # aggregate tok/s and time to first token
+uv run tools/plot_jitter.py results/my-run/jitter.svg "title" \
+  A=results/my-run/A_alone_cycles.csv B=results/my-run/B_llm_fenced_cycles.csv C=results/my-run/C_llm_unfenced_cycles.csv
 ```
 
-For cleaner guest numbers, pin the container's vCPU threads to host cores nobody else is using
-(`docker run --cpuset-cpus`, see PLAN.md risk R4) and say in the write-up that it is a KVM guest on a shared host.
-If wake latencies cluster at the system tick, try `rt_servo --tick-us 100`, and report that you did.
+The host matters as much as the guest. `docker/run-qemu.sh` pins one host core per vCPU, keeps the servo's vCPU
+alone at nice −20, sets `-overcommit cpu-pm=on` and gives the container the maximum `--cpu-shares`. Without the last
+setting, B at 16 streams had 52 late cycles instead of 5 (`results/qnx-run3`). Leave the VM's host cores otherwise
+idle, and say in any write-up that it is a KVM guest on a shared host. The root-only next steps are in
+`docs/HOST_ISOLATION.md`.
 
 ## 4. Reading the results
 

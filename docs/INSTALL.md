@@ -9,7 +9,7 @@ Two paths:
 | | QNX 8.0 target | Linux stand-in |
 |---|---|---|
 | OS | QNX 8.0 (QNX Everywhere), x86_64 | Ubuntu, Linux 7.0, x86_64 |
-| Runs in | QEMU/KVM guest (4 vCPU, 4 GB) in Docker | the host directly |
+| Runs in | QEMU/KVM guest (7 vCPU, 6 GB) in Docker | the host directly |
 | Toolchain | QNX SDP 8.0 `qcc`/`q++`, `gcc_ntox86_64`, `cmake/qnx-x86_64.toolchain.cmake` | system gcc/g++, CMake ≥ 3.16 |
 | `/dev/llm` front end | resource manager (`src/devllm/frontend_resmgr.c`) | unix socket (`src/devllm/frontend_sock.c`) |
 | Servo timer | `timer_create` + `SIGEV_PULSE` (`src/platform/platform_qnx.c`) | `clock_nanosleep(TIMER_ABSTIME)` (`src/platform/platform_posix.c`) |
@@ -19,7 +19,8 @@ Two paths:
 - CMake ≥ 3.16, git, a C11 and C++17 compiler.
 - llama.cpp source, **not vendored**. Upstream: https://github.com/ggml-org/llama.cpp. The measured build used commit
   `c5023daf6`. `qnx/build-qnx.sh` clones it into `third_party/` (gitignored).
-- A small GGUF model. We use `qwen2.5-0.5b-instruct-q4_k_m.gguf` (~470 MB) for the demo and
+- A small GGUF model. We use `qwen2.5-0.5b-instruct-q4_0.gguf` (~430 MB, from
+  https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) for the QNX runs (q4_k_m works too, about 20% slower) and
   `qwen2.5-1.5b-instruct-q4_k_m.gguf` for the Linux measurement run. Models are never committed (`*.gguf` is gitignored).
 - Rust (stable `cargo`) on the host for `tools/rtstat`. It has no dependencies and builds offline.
 
@@ -98,7 +99,7 @@ or our own image with the binaries and model baked in (`qnx/snippets/*.custom` a
 `devllm` at boot, fenced off cpu0 at priority 10):
 
 ```sh
-qnx/make-image.sh /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf    # mkqnximage --type=qemu
+qnx/make-image.sh /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_0.gguf    # mkqnximage --type=qemu, cluster llm:0x7e (QNX_SMP=7)
 ```
 
 ### 5. Boot
@@ -109,15 +110,18 @@ docker/run-qemu.sh ~/hackathons/qnx/image/output      # or the QSTI output dir
 ssh -p 2222 root@127.0.0.1                            # from another terminal on the host
 ```
 
-Defaults: 4 vCPU (`QNX_SMP`), 4096 MiB (`QNX_MEM`), disk `disk-qemu.vmdk` on IDE (`QNX_DISK`, `QNX_DRIVE`), NIC
-`virtio-net-pci` (`QNX_NIC`, try `e1000`), guest port 22 forwarded to host 127.0.0.1:2222 (`SSH_PORT`). These defaults
-are guesses until checked against `bash -x mkqnximage --run`; change them with the environment variables.
+Defaults (as in `results/qnx-run4`): 7 vCPU (`QNX_SMP`, must match the image's cluster), 6 GB (`QNX_MEM`), host cores
+3-8 and 11 with vCPU0 alone on 11 (`QNX_CPUSET`, `QNX_RT_CORE`; set these for CPUs other than a 12-core Ryzen 3900X),
+`--cpu-shares` at its maximum (`QNX_CPU_SHARES`), `-overcommit cpu-pm=on`, disk `disk-qemu.vmdk` on IDE (`QNX_DISK`,
+`QNX_DRIVE`), NIC `virtio-net-pci` (`QNX_NIC`), guest port 22 forwarded to host 127.0.0.1:2222 (`SSH_PORT`). Use
+`HEADLESS=1` to run detached. The single-stream 4-vCPU setup of `results/qnx-run2` is `QNX_SMP=4 QNX_MEM=4G
+QNX_CPUSET=8-11` with an image built with `QNX_SMP=4`.
 
 ### 6. Copy binaries and model in (QSTI image path)
 
 ```sh
 scp -P 2222 qnx/stage/bin/* root@127.0.0.1:/data/
-scp -P 2222 /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf root@127.0.0.1:/data/model.gguf
+scp -P 2222 /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_0.gguf root@127.0.0.1:/dev/shmem/model.gguf   # /data is small
 ssh -p 2222 root@127.0.0.1 /data/test_core        # first thing to run on QNX
 ```
 

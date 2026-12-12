@@ -72,14 +72,14 @@ Stretch goals not done: deferred replies from the generator thread instead of a 
 
 ## Scheduling and CPU affinity
 
-The guest has 4 vCPUs. Design target:
+The guest has 7 vCPUs (4 in the earlier single-stream runs). Design target:
 
 | Thread | CPU | Policy / priority | How |
 |---|---|---|---|
 | `rt_servo` control thread | cpu0 only | `SCHED_FIFO` 80 | `plat_make_thread_rt(80, 0, ...)`: `pthread_setschedparam` + `ThreadCtl(_NTO_TCTL_RUNMASK, 1<<0)` |
 | servo release | n/a | pulse at the servo's priority | `ChannelCreate` + `ConnectAttach`, `SIGEV_PULSE_INIT(&ev, coid, prio, code, 0)`, `timer_create(CLOCK_MONOTONIC, &ev, ...)`, `timer_settime` periodic, `MsgReceivePulse` in the loop |
 | servo monitor (status line) | any | low | plain thread, prints once a second from atomics |
-| `devllm` main, pool, generator, ggml workers | cpu1–3 | 10 (`on -p 10`) | `plat_restrict_cpus_inherit(mask)`: `pthread_cluster_set_and_inherit("llm", "llm")` before any thread is created, so every llama.cpp worker inherits the `llm` cluster (cpu1–3, defined at boot with `startup -c llm:0xe`; QNX 8.0 rejects a runmask that matches no cluster) |
+| `devllm` main, pool, generator, ggml workers | cpu1–6 | 10 (`on -p 10`) | `plat_restrict_cpus_inherit(mask)`: `pthread_cluster_set_and_inherit("llm", "llm")` before any thread is created, so every llama.cpp worker inherits the `llm` cluster (cpu1–6, defined at boot with `startup -c llm:0x7e`; QNX 8.0 rejects a runmask that matches no cluster) |
 
 Why it holds, in three independent mechanisms:
 

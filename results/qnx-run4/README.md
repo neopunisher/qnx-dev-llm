@@ -31,3 +31,7 @@ Measured along the way (B, 16 streams):
 ## What's left
 
 C still has 49 late cycles, mostly one burst between 137 s and 140 s, which is host-side. B has 5 scattered ones. The rest still line up with host preemption of LLM vCPUs: host services and kernel threads keep running on the VM's cores. Removing that needs root (CPU fencing of host services, or `isolcpus`/`nohz_full`), which is drafted but not applied in [`docs/HOST_ISOLATION.md`](../../docs/HOST_ISOLATION.md).
+
+## Reproduced from a clean checkout
+
+On the same evening I cloned `main` into an empty directory, ran `qnx/build-qnx.sh`, ran `qnx/make-image.sh` with `qwen2.5-0.5b-instruct-q4_0.gguf` into a fresh image directory, booted it with plain `HEADLESS=1 docker/run-qemu.sh <image>/output` (all defaults), and ran `sh qnx-demo.sh /system/bin /system/share/llm/model.gguf 60`. `test_core` passed in the guest. Over 60 s per case: 0, 0 and 0 late cycles in A, B and C (p99.9 79, 94 and 88 µs), and B at 170.0 tok/s aggregate. That run is not committed, because 60 s per case is too short to quote as a result.

@@ -1,6 +1,6 @@
 # Devpost entry text: /dev/llm
 
-Paste-ready text for the Devpost form. Numbers come from the **QNX 8.0** run in `results/qnx-run2/` (Dec 12, 2026).
+Paste-ready text for the Devpost form. Numbers come from the **QNX 8.0** run in `results/qnx-run4/` (Dec 12, 2026).
 Linux numbers appear only where they are labelled as Linux. Only `[[REPO NAME]]` and `[[YOUTUBE URL]]` are left to fill.
 
 ---
@@ -11,9 +11,9 @@ Linux numbers appear only where they are labelled as Linux. Only `[[REPO NAME]]`
 
 ## Tagline (≤ 200 characters)
 
-A 1 kHz robot-arm servo keeps its 500 µs deadline while llama.cpp generates nonstop beside it, served as /dev/llm by a QNX 8.0 resource manager.
+A 1 kHz robot-arm servo keeps its 500 µs deadline while llama.cpp serves 16 clients at 169 tok/s beside it, as /dev/llm, a QNX 8.0 resource manager.
 
-(144 characters.)
+(150 characters.)
 
 ## Category and bonus
 
@@ -40,30 +40,31 @@ operating system makes that unnecessary, and to prove it with numbers rather tha
   (`echo "Is joint 2 tracking?" > /dev/llm ; cat /dev/llm`), from the small C client `llmcat`, or from any language
   that can open a file. No SDK, no sockets, no HTTP.
 - **Runs llama.cpp natively on QNX 8.0.** llama.cpp and ggml are cross-compiled with the QNX SDP 8.0 toolchain and run
-  CPU inference in a QNX 8.0 guest under QEMU/KVM. Demo model: Qwen2.5-0.5B-Instruct (q4_k_m). It generates
-  58.5 tokens/s on 3 vCPUs and 65.7 on 4, with the first token after about 0.2 s. No llama.cpp patches were needed.
+  CPU inference in a QNX 8.0 guest under QEMU/KVM. Demo model: Qwen2.5-0.5B-Instruct (q4_0). `devllm` batches every
+  active reader into one forward pass, so with 16 clients at once it generated **169 tokens/s in aggregate** on 6 vCPUs
+  (about 10 tok/s per client, first token after a median 0.28 s). One stream on its own runs at about 60–68 tok/s, the
+  memory-bandwidth limit for a single sequence. No llama.cpp patches were needed.
 - **Runs a hard real-time servo next to it.** `rt_servo` drives a simulated two-link robot arm (inverse kinematics plus
   two PID joint servos) at 1 kHz with a 500 µs deadline, released by a kernel timer pulse at `SCHED_FIFO` priority 80 on
   its own core. Every cycle is measured against its ideal release time and logged.
 - **Proves the two coexist.** Three scenarios, 5 minutes (300,000 cycles) each: A, servo alone;
-  B, the model generating nonstop on the other cores; C, the model generating on every core including the servo's,
+  B, the model answering 16 clients nonstop on the other six cores; C, the model on every core including the servo's,
   where only priority protects the loop. The host tool `rtstat` turns the logs into a table and timelines with the
   model's generation windows shaded.
 
-Results in the QNX 8.0 guest:
+Results in the QNX 8.0 guest (7 vCPUs, `results/qnx-run4`):
 
 | scenario | cycles | deadline misses | wake p50 | wake p99.9 | wake max |
 |---|---:|---:|---:|---:|---:|
-| A: servo alone | 299,995 | 11 | 48 µs | 61 µs | 923 µs |
-| B: + LLM fenced off the servo core | 299,993 | 12 | 39 µs | 63 µs | 901 µs |
-| C: + LLM on every core | 299,963 | 42 | 47 µs | 91 µs | 998 µs |
+| A: servo alone | 300,000 | 0 | 42 µs | 61 µs | 402 µs |
+| B: + LLM fenced off the servo core | 299,998 | 5 | 40 µs | 84 µs | 790 µs |
+| C: + LLM on every core | 299,960 | 49 | 51 µs | 96 µs | 858 µs |
 
-With the model generating 100% of the time and fenced off the control core, it added no measurable deadline misses: 12 against
-11 in 300,000 cycles. The few late cycles in A and B come in bursts at the same moment, about 33.8 s into each run,
-with or without the model, which points to the host under the VM. With the model also on the servo's core (C), priority
-alone kept the median and p99 flat. The tail did get worse: p99.9 went from 61 to 91 µs, and two stalls of about 18 ms and 8 ms
-account for most of C's 42 misses. A priority-80 thread can't be held off that long by priority-10 work in QNX, so we read
-them as host stalls, but we count them.
+With the model generating 169 tokens/s nonstop and fenced off the control core, the servo missed 5 deadlines in
+300,000 cycles (0.002%). Its p99.9 wake latency rose from 61 to 84 µs, against a 500 µs deadline. The 5 are scattered
+single misses, and each lines up in time with the Linux host preempting one of the LLM's vCPUs. With the model also on
+the servo's core (C), priority alone kept the median and p99 flat, but late cycles rose to 49, most of them in one
+3-second burst. That is the case for the fence.
 
 These are numbers from a QNX 8.0 guest under KVM on a shared x86_64 Linux host, not certified hardware.
 
@@ -84,12 +85,14 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
   that carries a session, `io_write` with `resmgr_msgget`, `io_read` that drops the attribute lock while it waits for
   tokens and replies with `MsgReply`, and a dispatch thread pool. Message passing gives priority inheritance for free.
 - **The model.** `src/llm/llm_llama.cpp` uses only llama.cpp's public `llama.h` API (chat template, tokenize, decode,
-  sample). One generator thread runs jobs in FIFO order; any number of readers stream concurrently.
+  sample). One generator thread serves up to 16 readers at once with continuous batching: each step decodes one token
+  for every active stream, plus the prompts of newly arrived ones, in a single `llama_decode` call over separate
+  sequences in the KV cache. Greedy output is identical to serving them one at a time.
 - **Cross-build and boot.** `cmake/qnx-x86_64.toolchain.cmake` (`qcc`/`q++`, `gcc_ntox86_64`), `qnx/build-qnx.sh`
   (clones llama.cpp at a pinned commit, applies `qnx/patches/`), `qnx/make-image.sh` plus `qnx/snippets/*.custom` for
   `mkqnximage`, and `docker/run-qemu.sh` to boot the image under KVM in a container.
   No llama.cpp patches were needed at the pinned commit: ggml's Linux-only paths are guarded, and QNX takes the POSIX ones.
-  The image defines the `llm:0xe` cluster through a small custom mkqnximage option (`qnx/opt_scripts/opt_clusters`), and
+  The image defines the `llm:0x7e` cluster (CPUs 1–6) through a small custom mkqnximage option (`qnx/opt_scripts/opt_clusters`), and
   `docker/run-qemu.sh` + `docker/pin-vcpus.sh` set up the host side (see Challenges).
 - **Measurement.** Release times are ideal (`first + k × period`) so drift can't hide. No I/O in the loop: samples go into
   a preallocated buffer and a fixed histogram. `devllm --token-log` timestamps every token on the same monotonic clock, and
@@ -111,6 +114,12 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
   with the servo alone, and 4,415 with the model fenced off. Fencing made it worse because the idle control vCPU was being
   halted and slowly re-woken by the host. Two host settings fixed it: `-overcommit cpu-pm=on`, so an idle vCPU halts inside
   the guest, and one host core per vCPU, with the servo's vCPU alone at nice −20. Misses fell to 11, 12 and 42.
+- **Throughput without losing the deadline.** Batching 16 clients took generation from 45 to 169 tokens/s, but B rose to
+  52 misses (A: 29). The servo's own compute never exceeded 46 µs. In every late cycle its vCPU had stopped for 0.5–6 ms.
+  We logged each vCPU thread's host run-queue wait and lined it up with the misses: the host was preempting the *other*
+  vCPUs for up to 137 ms, and a guest vCPU that is descheduled can hold up the servo's CPU (a held kernel lock, an IPI). The cause was
+  Docker's default cgroup weight, shared by all seven vCPU threads, so on each core a vCPU counted for about a seventh of
+  any other container's thread. Raising `--cpu-shares` to its maximum (no root needed) brought it to 0 / 5 / 49.
 - **A device file without root on Linux.** The Linux stand-in can't create a character device, so it uses a unix
   socket with the same protocol, and `llmcat` speaks to both.
 - **Blocking readers in a resource manager.** A reader that waits for tokens must not hold the attribute lock, or one
@@ -124,10 +133,10 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 - An LLM that is just a file: `echo` and `cat` are a complete client.
 - A measurement method that would catch us if we were wrong: ideal release times, every cycle logged, generation
   windows overlaid, and a physical consequence (tracking error) for every miss.
-- Case B: the model generating 100% of the time added no measurable misses to a 1 kHz loop: 12 against 11 in 300,000 cycles.
-- Case C: the model is allowed onto the control core on purpose, and priority alone kept the median at 47 µs and p99.9 at
-  91 µs against a 500 µs deadline.
-- llama.cpp running natively on QNX 8.0 with no patches, at about 60 tokens/s on 3–4 vCPUs.
+- Case B: the model serving 16 clients at 169 tokens/s cost the 1 kHz loop 5 deadline misses in 300,000 cycles (0 with the servo alone).
+- Case C: the model is allowed onto the control core on purpose, and priority alone kept the median at 51 µs and p99.9 at
+  96 µs against a 500 µs deadline.
+- llama.cpp running natively on QNX 8.0 with no patches: about 60 tokens/s for one stream, 169 tokens/s across 16.
 - Everything is reproducible from the repo: build scripts, image snippets, the QEMU runner, raw summaries and plots.
 
 ## What we learned
@@ -141,13 +150,15 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 - QNX 8.0's scheduling clusters make CPU fencing a boot-time design decision rather than an ad-hoc mask. That fits a
   controller well: the control core and the "AI cores" are named in the image.
 - In a VM, the hypervisor configuration is part of the real-time budget: the same guest went from 4,415 to 12 misses
-  with two host settings.
+  with two host settings, and from 52 to 5 at full LLM load by fixing one cgroup weight.
 
 ## What's next
 
 - Deferred replies in the resource manager (reply from the generator thread instead of holding a pool thread per reader),
   and `io_notify` so `select()`/`ionotify()` work on `/dev/llm`.
 - Adaptive partitioning budgets for the model's threads.
+- Root-level host isolation (`isolcpus`, `nohz_full`, fencing host services off the VM's cores), drafted in
+  `docs/HOST_ISOLATION.md`, to remove the last host-caused misses.
 - Real hardware: the same code on a Raspberry Pi 5 with the QNX quick-start image, without the virtualization layer.
 - Operator features on top of `/dev/llm`: summarising the servo's fault log, voice commands with a local speech model.
 
@@ -166,11 +177,12 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 
 - `src/devllm/frontend_resmgr.c`: resource manager (`resmgr_attach`, custom OCB, `io_read`/`io_write`, thread pool)
 - `src/platform/platform_qnx.c`: `SIGEV_PULSE_INIT`, `timer_create`, `MsgReceivePulse`, `ThreadCtl` runmask, `pthread_cluster_set_and_inherit`
-- `qnx/opt_scripts/opt_clusters`: mkqnximage option that adds `startup-x86 -c llm:0xe`
+- `qnx/opt_scripts/opt_clusters`: mkqnximage option that adds `startup-x86 -c llm:0x7e`
 - `cmake/qnx-x86_64.toolchain.cmake`, `qnx/build-qnx.sh`: SDP 8.0 cross-build (`qcc`/`q++`, `gcc_ntox86_64`)
 - `qnx/snippets/*.custom`, `qnx/make-image.sh`: `mkqnximage` image with the binaries, model and boot-time start of `devllm`
 - `docker/run-qemu.sh`, `docker/pin-vcpus.sh`: QEMU/KVM runner and host-side vCPU isolation
-- `results/qnx-run2/`: guest logs, rtstat table and timelines, `jitter.png`; `results/qnx-run1/`: the same test before host tuning
+- `results/qnx-run4/`: guest logs, rtstat table, `jitter.png`, token logs; `qnx-run3/`: before the cgroup-weight fix;
+  `qnx-run2/`: single stream on 4 vCPUs; `qnx-run1/`: before host tuning
 - Build and run instructions: `docs/INSTALL.md`, `docs/RUNNING.md`. Target: QNX 8.0, QEMU x86_64 under KVM; toolchain: QNX SDP 8.0.
 
 ---
@@ -181,7 +193,8 @@ Before pasting any of this into Devpost:
 
 - [x] SDP 8.0 installed; the project built with `qcc` and ran in the QNX 8.0 guest (Dec 12).
 - [ ] Fill `[[REPO NAME]]` and `[[YOUTUBE URL]]`; search the text for `[[` before submitting.
-- [x] The "no measurable added misses" claim is made for B only, and matches `results/qnx-run2`. C is reported with its tail.
+- [x] Headline numbers (0 / 5 / 49 late, 169 tok/s aggregate) match `results/qnx-run4`. Per-stream speed is stated
+      separately (about 60 tok/s alone, about 10 tok/s each with 16 at once). C is reported with its tail.
 - [x] llama.cpp needed no patches. `devllm --fake` was not used in any QNX result. Keep it out of the video too, or say so.
 - [ ] Repo name chosen, a **new** public repo created under CarterCole (not a fork), MIT license visible in the About
       section, README build/run instructions name QNX 8.0, the QEMU x86_64 target and the SDP toolchain.
