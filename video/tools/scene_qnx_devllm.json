@@ -1,0 +1,28 @@
+[
+ {
+  "hidden": "sh load.sh stop"
+ },
+ {
+  "run": "ls -l /dev/llm"
+ },
+ {
+  "run": "pidin -p devllm -F '%a %b %N %p %i' | head -5"
+ },
+ {
+  "run": "pidin syspage=cluster | tail -1"
+ },
+ {
+  "comment": "the shell is a complete client"
+ },
+ {
+  "run": "echo 'In one sentence, what does a PID controller do?' > /dev/llm; cat /dev/llm",
+  "timeout": 60
+ },
+ {
+  "run": "llmcat -t 'List three checks before enabling a robot arm.'",
+  "timeout": 60
+ },
+ {
+  "pause": 1.0
+ }
+]

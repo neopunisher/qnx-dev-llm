@@ -1,0 +1,24 @@
+[
+ {
+  "hidden": "sh load.sh stop; sh devllm.sh fenced; sh load.sh start 16 llm; sleep 12"
+ },
+ {
+  "pause": 0.3
+ },
+ {
+  "run": "uname -a"
+ },
+ {
+  "comment": "devllm is answering 16 /dev/llm clients on cpu1-6 right now"
+ },
+ {
+  "run": "sh load.sh status"
+ },
+ {
+  "run": "rt_servo --cpu 0 --prio 80 --duration-s 5 --label live",
+  "timeout": 30
+ },
+ {
+  "pause": 1.0
+ }
+]

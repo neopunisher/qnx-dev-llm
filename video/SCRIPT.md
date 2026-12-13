@@ -159,3 +159,27 @@ Card text: "QNX 8.0 · QEMU/KVM guest on a shared x86_64 Linux host · not certi
 | **Total** | **160 s = 2:40** |
 
 Leave the 20 seconds of slack under 3:00 for pauses; read the narration aloud once with a stopwatch before recording.
+
+## Producing the cut (Dec 13): `video/out/qnx-devllm-demo.mp4`
+
+A complete 2:57 cut is generated from real QNX footage. The narration text that was used lives in `SECTIONS` in
+`video/tools/make_video.py`. It follows the script above, with numbers from the live takes: in the live case C take
+there was 1 late cycle in 10 s, and the median wake was under 50 µs. The voice is synthetic (piper, the CC0
+`en_US-joe-medium` voice). Carter can re-record it over the same captions.
+
+1. Guest helpers: `scp video/qnx/{load,devllm}.sh` to `/data/home/root/` in the guest.
+2. Record. Each command runs in the QNX guest over ssh, and the screen shows the real output:
+   ```sh
+   P="ssh -tt -p 2222 root@127.0.0.1"
+   for s in open devllm hard; do
+     python3 video/tools/termcast.py video/tools/scene_qnx_$s.json video/footage/qnx_$s.cast \
+       --cols 104 --rows 24 --prompt 'qnx# ' --title "QNX 8.0 guest" --exec-prefix "$P"
+   done
+   python3 video/tools/termcast.py video/tools/scene_qnx_results.json video/footage/qnx_results.cast \
+     --cols 104 --rows 24 --prompt 'host$ '
+   ```
+3. Assemble the cards, the run4 chart, the narration and the burned-in captions:
+   ```sh
+   uv run video/tools/make_video.py --piper /path/to/piper --voice en_US-joe-medium.onnx
+   ```
+   This writes `video/out/qnx-devllm-demo.mp4` and `.srt`. `video/out/` is gitignored.

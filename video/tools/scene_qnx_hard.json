@@ -1,0 +1,34 @@
+[
+ {
+  "hidden": "sh load.sh stop"
+ },
+ {
+  "comment": "case A: the servo alone"
+ },
+ {
+  "run": "rt_servo --cpu 0 --prio 80 --duration-s 6 --label A",
+  "timeout": 30
+ },
+ {
+  "hidden": "sh devllm.sh unfenced; sh load.sh start 16; sleep 12"
+ },
+ {
+  "comment": "case C: no fence, the model may run on every CPU, cpu0 included"
+ },
+ {
+  "run": "pidin -p devllm -F '%a %b %N %p %i' | head -4"
+ },
+ {
+  "run": "sh load.sh status"
+ },
+ {
+  "run": "rt_servo --cpu 0 --prio 80 --duration-s 10 --label C",
+  "timeout": 40
+ },
+ {
+  "hidden": "sh load.sh stop; sh devllm.sh fenced"
+ },
+ {
+  "pause": 1.0
+ }
+]

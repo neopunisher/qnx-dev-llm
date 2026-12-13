@@ -31,3 +31,7 @@ video/footage/*.cast
 # scratch run output and local llama.cpp checkouts
 /run*.out
 /llama.cpp/
+
+# rendered entry video and its intermediates
+video/out/
+__pycache__/

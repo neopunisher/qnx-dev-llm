@@ -32,6 +32,16 @@ PALETTE = {
 }
 MONO = "/System/Library/Fonts/Menlo.ttc"
 SANS = "/System/Library/Fonts/HelveticaNeue.ttc"
+DEJAVU = "/usr/share/fonts/truetype/dejavu/"
+
+
+def font(kind: str, size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    """Menlo/Helvetica on macOS, DejaVu on Linux."""
+    mac = MONO if kind == "mono" else SANS
+    if Path(mac).exists():
+        return ImageFont.truetype(mac, size, index=1 if bold else 0)
+    name = ("DejaVuSansMono" if kind == "mono" else "DejaVuSans") + ("-Bold" if bold else "")
+    return ImageFont.truetype(DEJAVU + name + ".ttf", size)
 LABEL = "LINUX STAND-IN – NOT QNX"
 
 
@@ -50,8 +60,8 @@ def chrome(caption: str, label: str, sub: str, banner_rgb: tuple[int, int, int])
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, BANNER_H], fill=banner_rgb)
-    big = ImageFont.truetype(SANS, 46, index=1)
-    small = ImageFont.truetype(SANS, 24)
+    big = font("sans", 46, bold=True)
+    small = font("sans", 24)
     d.text((MARGIN, BANNER_H // 2), label, font=big, fill=(255, 255, 255), anchor="lm")
     d.text((W - MARGIN, BANNER_H // 2), sub, font=small, fill=(255, 236, 214), anchor="rm")
     d.rectangle([0, H - FOOTER_H, W, H], fill=(22, 27, 34))
@@ -68,6 +78,8 @@ def main() -> int:
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--banner", default=LABEL, help="banner text (the stand-in label by default)")
     ap.add_argument("--banner-sub", default="same code, Linux back end · QNX footage pending SDP install")
+    ap.add_argument("--subtitle-band", type=int, default=0,
+                    help="keep this many px above the footer free of terminal text (for burned-in captions)")
     ap.add_argument("--qnx", action="store_true",
                     help="blue banner for real QNX recordings only; also set --banner and --banner-sub")
     a = ap.parse_args()
@@ -82,16 +94,16 @@ def main() -> int:
     avail_w = W - 2 * MARGIN
     size = 40
     while size > 8:
-        f = ImageFont.truetype(MONO, size)
+        f = font("mono", size)
         if f.getlength("M" * cols) <= avail_w:
             break
         size -= 1
-    font = ImageFont.truetype(MONO, size, index=0)
-    bold = ImageFont.truetype(MONO, size, index=1)
-    cw = font.getlength("M")
+    regular = font("mono", size)
+    bold = font("mono", size, bold=True)
+    cw = regular.getlength("M")
     lh = int(size * 1.32)
     top = BANNER_H + 24
-    rows = (H - FOOTER_H - 16 - top) // lh
+    rows = (H - FOOTER_H - a.subtitle_band - 16 - top) // lh
 
     screen = pyte.Screen(cols, rows)
     stream = pyte.Stream(screen)
@@ -113,7 +125,7 @@ def main() -> int:
                     x2 += 1
                 text = "".join(run).rstrip() if x2 >= cols else "".join(run)
                 if text.strip():
-                    d.text((MARGIN + x * cw, top + y * lh), text, font=bold if b else font, fill=color(fg))
+                    d.text((MARGIN + x * cw, top + y * lh), text, font=bold if b else regular, fill=color(fg))
                 x = x2
         cx, cy = screen.cursor.x, screen.cursor.y
         d.rectangle([MARGIN + cx * cw, top + cy * lh + 2, MARGIN + (cx + 1) * cw - 1, top + (cy + 1) * lh - 4],

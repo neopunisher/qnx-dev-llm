@@ -13,6 +13,9 @@ A scenario is a JSON list of steps:
 Optional per-run keys: "timeout" (s, default 120), "idle_cap" (s, compress output gaps longer than this).
 
 usage: termcast.py SCENARIO.json OUT.cast [--cols 104] [--rows 30] [--prompt 'linux-standin $ '] [--cwd DIR]
+       [--exec-prefix 'ssh -tt -p 2222 root@127.0.0.1']
+--exec-prefix runs every run/hidden/bg command through that prefix (the command is passed as one quoted
+argument), e.g. inside the QNX guest over ssh; the screen shows only the command itself after --prompt.
 """
 from __future__ import annotations
 
@@ -91,7 +94,12 @@ def main() -> int:
     ap.add_argument("--prompt", default="linux-standin $ ")
     ap.add_argument("--cwd", default=os.getcwd())
     ap.add_argument("--title", default="Linux stand-in - not QNX")
+    ap.add_argument("--exec-prefix", default="")
     a = ap.parse_args()
+    import shlex
+
+    def ex(cmd: str) -> str:
+        return f"{a.exec_prefix} {shlex.quote(cmd)}" if a.exec_prefix else cmd
 
     steps = json.loads(Path(a.scenario).read_text())
     cast = Cast(a.cols, a.rows, a.title)
@@ -101,10 +109,10 @@ def main() -> int:
         cast.out(prompt, 0.3)
         for st in steps:
             if "hidden" in st:
-                subprocess.run(["bash", "-c", st["hidden"]], cwd=a.cwd, stdout=subprocess.DEVNULL,
+                subprocess.run(["bash", "-c", ex(st["hidden"])], cwd=a.cwd, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=st.get("timeout", 120))
             elif "bg" in st:
-                bg.append(subprocess.Popen(["bash", "-c", "exec " + st["bg"]], cwd=a.cwd,
+                bg.append(subprocess.Popen(["bash", "-c", "exec " + ex(st["bg"])], cwd=a.cwd,
                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                            start_new_session=True))
             elif "wait_for" in st:
@@ -124,7 +132,7 @@ def main() -> int:
                 cap = st.get("idle_cap", 2.5)
                 base, last = cast.t, 0.0
                 shift = 0.0
-                for el, text in run_in_pty(st["run"], a.cols, a.rows, a.cwd, st.get("timeout", 120)):
+                for el, text in run_in_pty(ex(st["run"]), a.cols, a.rows, a.cwd, st.get("timeout", 120)):
                     gap = el - last
                     if gap > cap:
                         shift += gap - cap

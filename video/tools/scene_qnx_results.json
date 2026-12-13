@@ -1,0 +1,14 @@
+[
+ {
+  "comment": "the five-minute runs from the QNX guest (results/qnx-run4), analysed on the host"
+ },
+ {
+  "run": "tools/rtstat/target/release/rtstat table results/qnx-run4/*_cycles.csv | cut -d'|' -f2,4,5,7,8,9 | sed 's/_cycles.csv//'"
+ },
+ {
+  "run": "python3 tools/tokrate.py results/qnx-run4/B_llm_fenced_tokens.csv | sed 's#results/qnx-run4/##'"
+ },
+ {
+  "pause": 2.0
+ }
+]
