@@ -2,7 +2,7 @@
 # make-image.sh - build a QNX 8.0 QEMU disk image containing our binaries and a
 # small GGUF model, using the SDP's mkqnximage tool and local/snippets.
 #
-# Tested Dec 12 2026 with SDP 8.0 on GPU TY (boots under docker/run-qemu.sh).
+# Tested Dec 12 2026 with SDP 8.0 on the dev host (boots under docker/run-qemu.sh).
 #
 # usage: qnx/make-image.sh MODEL.gguf [SDP_DIR] [IMAGE_DIR]
 set -euo pipefail

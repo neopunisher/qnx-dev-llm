@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build-qnx.sh - cross-compile everything for QNX 8.0 x86_64 and stage it.
 #
-# Tested Dec 12 2026 with QNX SDP 8.0 on GPU TY. No llama.cpp patches were needed
+# Tested Dec 12 2026 with QNX SDP 8.0 on the dev host. No llama.cpp patches were needed
 # at the pinned commit.
 #
 # Prerequisites (see SUBMISSION.md "Blocking steps"):

@@ -2,7 +2,7 @@
  * platform_qnx.c - QNX Neutrino 8.0 backend for platform.h.
  *
  * STATUS: built with SDP 8.0 (qcc gcc_ntox86_64 12.2.0) and run on a QNX 8.0
- * x86_64 guest under QEMU/KVM on GPU TY, Dec 12 2026.
+ * x86_64 guest under QEMU/KVM on the dev host, Dec 12 2026.
  *
  * QNX-specific mechanisms used:
  *   - ClockPeriod()              : optionally shorten the system tick
@@ -157,7 +157,7 @@ struct plat_timer {
  *
  * Why not a periodic (it_interval) timer: a periodic timer's reload is counted
  * in kernel ticks, and on the QEMU/KVM guest those ticks run slightly slow
- * relative to the TSC that CLOCK_MONOTONIC reads (0.2-0.3% measured on GPU TY),
+ * relative to the TSC that CLOCK_MONOTONIC reads (0.2-0.3% measured on the dev host),
  * so the releases fell further behind every cycle (21-32 ms after 10 s). An
  * absolute one-shot re-armed at each ideal release cannot accumulate drift:
  * each pulse is at most one tick late.

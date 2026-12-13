@@ -3,7 +3,7 @@
 Everything in `docker/run-qemu.sh` runs without root: one host core per vCPU,
 `-overcommit cpu-pm=on`, the servo's vCPU alone in its own L3 complex at
 nice −20, and `--cpu-shares` at its maximum. What is left (0–5 late cycles per
-120 s in both A and B on gputy, Dec 12) lines up in time with the host
+120 s in both A and B on the dev host, Dec 12) lines up in time with the host
 preempting one of the *other* vCPUs for 1–30 ms. Host services and kernel
 threads still run on the VM's cores. A QNX vCPU descheduled by the host can
 hold up the servo's vCPU too.
@@ -57,7 +57,7 @@ then `sudo update-grub && sudo reboot`.
 - **Expected:** the host can no longer preempt any vCPU except for unavoidable
   kernel work. The remaining misses would then be the guest's own.
 - **Cost:** on every boot, 7 of the 12 cores are reserved for whatever pins
-  to them, even with the VM stopped. Everything else on gputy shares 5 cores.
+  to them, even with the VM stopped. Everything else on the dev host shares 5 cores.
 - **Revert:** restore `GRUB_CMDLINE_LINUX_DEFAULT=""`, `sudo update-grub`,
   reboot.
 

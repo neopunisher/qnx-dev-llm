@@ -23,12 +23,12 @@ asciinema v2 `.cast` (real program output with real timing; typing is simulated 
 2.5–3 s are shortened, which only affects model start-up). A renderer then draws each frame with `pyte` + Pillow and
 pipes it to ffmpeg.
 
-- `video/tools/termcast.py`: scripted pty recorder (stdlib only, runs on gputy and the Mac).
+- `video/tools/termcast.py`: scripted pty recorder (stdlib only, runs on the dev host and the Mac).
 - `video/tools/scene_devllm.json`, `scene_servo.json`, `scene_rtstat.json`: the steps for each clip.
 - `video/tools/render_cast.py`: `.cast` to 1080p MP4 with the banner and a caption (uv script; needs ffmpeg).
 - `video/tools/render_charts.py`: SVG timelines to an animated 1080p MP4 (uv script; needs rsvg-convert, ffmpeg).
 
-Recording conditions on gputy (shared host, so everything ran under `nice`): the recorder ran at `nice -n 5`,
+Recording conditions on the dev host (shared host, so everything ran under `nice`): the recorder ran at `nice -n 5`,
 devllm and the `llmcat` load loop at `nice -n 15`, devllm with 6 threads and qwen2.5-0.5b-instruct q4_k_m. The servo was
 unprivileged, so it ran `SCHED_OTHER`. These are demonstration clips, not the measurement run; the measured numbers
 are in `results/README.md` (linux-run2).
@@ -36,12 +36,12 @@ are in `results/README.md` (linux-run2).
 ## Regenerate
 
 ```sh
-# 1. record the two live clips on gputy (binaries from ~/hackathons/qnx/proj/build)
-scp video/tools/termcast.py video/tools/scene_devllm.json video/tools/scene_servo.json gputy:hackathons/qnx/video/
-ssh gputy 'cd ~/hackathons/qnx/video && export DEVLLM=/tmp/ct-video.sock PATH=$HOME/hackathons/qnx/proj/build:$PATH &&
+# 1. record the two live clips on the dev host (binaries from ~/hackathons/qnx/proj/build)
+scp video/tools/termcast.py video/tools/scene_devllm.json video/tools/scene_servo.json <host>:hackathons/qnx/video/
+ssh <host> 'cd ~/hackathons/qnx/video && export DEVLLM=/tmp/ct-video.sock PATH=$HOME/hackathons/qnx/proj/build:$PATH &&
   for s in devllm servo; do rm -f $DEVLLM; nice -n 5 python3 termcast.py scene_$s.json $s.cast --cwd ~/hackathons/qnx/proj; done; rm -f $DEVLLM'
-scp gputy:hackathons/qnx/video/devllm.cast video/footage/linux-standin_devllm-exchange.cast
-scp gputy:hackathons/qnx/video/servo.cast  video/footage/linux-standin_servo-A-vs-C.cast
+scp <host>:hackathons/qnx/video/devllm.cast video/footage/linux-standin_devllm-exchange.cast
+scp <host>:hackathons/qnx/video/servo.cast  video/footage/linux-standin_servo-A-vs-C.cast
 
 # 2. record the rtstat clip on the Mac (needs the local results/linux-run2/*_cycles.csv)
 (cd tools/rtstat && cargo build --release)
@@ -50,9 +50,9 @@ PATH=$PWD/tools/rtstat/target/release:$PATH python3 video/tools/termcast.py \
 
 # 3. render (Mac: uses Menlo/Helvetica Neue from /System/Library/Fonts)
 uv run video/tools/render_cast.py video/footage/linux-standin_devllm-exchange.cast video/footage/linux-standin_devllm-exchange.mp4 --cols 110 \
-  --caption "Recorded Dec 10, 2026 on Ubuntu x86_64 (gputy). /dev/llm protocol over the Linux unix-socket front end. Not QNX."
+  --caption "Recorded Dec 10, 2026 on Ubuntu x86_64 (dev host). /dev/llm protocol over the Linux unix-socket front end. Not QNX."
 uv run video/tools/render_cast.py video/footage/linux-standin_servo-A-vs-C.cast video/footage/linux-standin_servo-A-vs-C.mp4 --cols 148 \
-  --caption "Recorded Dec 10, 2026 on Ubuntu x86_64 (gputy). SCHED_OTHER (FIFO refused, unprivileged). Not QNX."
+  --caption "Recorded Dec 10, 2026 on Ubuntu x86_64 (dev host). SCHED_OTHER (FIFO refused, unprivileged). Not QNX."
 uv run video/tools/render_cast.py video/footage/linux-standin_rtstat-report.cast video/footage/linux-standin_rtstat-report.mp4 --cols 150 \
   --caption "rtstat on the Mac over results/linux-run2 (Linux stand-in, Dec 10, 2026). Not QNX."
 R=results/linux-run2

@@ -51,7 +51,7 @@ Fill in X, N and Y from the real QNX runs only. Never put Linux numbers in the Q
 
 ## 4. Demo steps (QNX, once the SDP is installed)
 
-All commands run on GPU TY (`ssh gputy`) unless the prompt shows `qnx#`.
+All commands run on the dev host (`ssh <host>`) unless the prompt shows `qnx#`.
 
 ```sh
 # 0. one-time: SDP env (Carter installs SDP 8.0 + QSTI QEMU package first)
@@ -65,12 +65,12 @@ qnx/build-qnx.sh ~/qnx800
 cd ~/qnx800/images/qemu && ./unpack_qemu_image.sh      # per QSTI docs
 ~/hackathons/qnx/proj/docker/run-qemu.sh ~/qnx800/images/qemu/qemu/output
 # 2b. ... or build our own image with the binaries and model baked in
-qnx/make-image.sh /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf
+qnx/make-image.sh $MODELS/qwen2.5-0.5b-instruct-q4_k_m.gguf
 docker/run-qemu.sh ~/hackathons/qnx/image/output
 
 # 3. copy binaries + model in (2a path), guest ssh is forwarded to host :2222
 scp -P 2222 qnx/stage/bin/* root@127.0.0.1:/data/
-scp -P 2222 /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf root@127.0.0.1:/data/model.gguf
+scp -P 2222 $MODELS/qwen2.5-0.5b-instruct-q4_k_m.gguf root@127.0.0.1:/data/model.gguf
 
 # 4. in the guest
 qnx# /data/test_core

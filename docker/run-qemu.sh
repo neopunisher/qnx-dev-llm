@@ -43,7 +43,7 @@
 #             docs/HOST_ISOLATION.md; that step needs root).
 #
 # Two host-side settings decide whether the guest can keep a 1 kHz deadline
-# (measured on GPU TY, see results/qnx-run2/README.md):
+# (measured on the dev host, see results/qnx-run2/README.md):
 #   -overcommit cpu-pm=on   an idle vCPU executes HLT/MWAIT inside the guest
 #                           instead of exiting to KVM and sleeping on the host;
 #                           waking a halted vCPU on a loaded host cost up to
@@ -58,7 +58,7 @@
 # Interactive mode: the serial console is this terminal; Ctrl-A x quits QEMU.
 set -euo pipefail
 OUT=$(readlink -f "${1:?mkqnximage output dir}"); shift
-IMAGE=${QNX_QEMU_IMAGE:-cartertech/qnx-qemu}
+IMAGE=${QNX_QEMU_IMAGE:-qnx-qemu}
 SMP=${QNX_SMP:-7}
 MEM=${QNX_MEM:-6G}
 SSH_PORT=${SSH_PORT:-2222}

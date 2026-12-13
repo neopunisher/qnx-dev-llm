@@ -1,6 +1,6 @@
 [devllm] LLM threads fenced off cpu11 (mask 0x7ff)
 .........................................................................
-[devllm] loaded /mnt/seagate/Code/models/small/qwen2.5-1.5b-instruct-q4_k_m.gguf (threads=11 ctx=2048)
+[devllm] loaded $MODELS/qwen2.5-1.5b-instruct-q4_k_m.gguf (threads=11 ctx=2048)
 [devllm] serving on unix socket /tmp/devllm.PPax27.sock (Linux stand-in for /dev/llm)
 [devllm] job 1: 17 tokens in 0.95s (17.8 tok/s)
 [devllm] job 2: 32 tokens in 2.36s (13.6 tok/s)

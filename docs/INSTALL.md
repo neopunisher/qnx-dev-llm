@@ -3,8 +3,8 @@
 Two paths:
 
 1. **QNX 8.0 in QEMU/KVM** (the real target). Needs the QNX SDP 8.0 from a free QNX Everywhere license.
-   **Status, Dec 12, 2026: tested** (SDP 8.0, QEMU x86_64 under KVM on GPU TY).
-2. **Linux stand-in** (development and baseline numbers). Same core code with a Linux back end. Tested on gputy.
+   **Status, Dec 12, 2026: tested** (SDP 8.0, QEMU x86_64 under KVM on the dev host).
+2. **Linux stand-in** (development and baseline numbers). Same core code with a Linux back end. Tested on the dev host.
 
 | | QNX 8.0 target | Linux stand-in |
 |---|---|---|
@@ -24,12 +24,12 @@ Two paths:
   `qwen2.5-1.5b-instruct-q4_k_m.gguf` for the Linux measurement run. Models are never committed (`*.gguf` is gitignored).
 - Rust (stable `cargo`) on the host for `tools/rtstat`. It has no dependencies and builds offline.
 
-## Path A: Linux stand-in (gputy)
+## Path A: Linux stand-in (dev host)
 
-gputy is a shared host. Build and run under `nice`, keep work inside `~/hackathons/qnx`, and leave other services alone.
+The dev host is a shared host. Build and run under `nice`, keep work inside `~/hackathons/qnx`, and leave other services alone.
 
 ```sh
-ssh gputy
+ssh <host>
 cd ~/hackathons/qnx
 git clone --filter=blob:none https://github.com/ggml-org/llama.cpp && git -C llama.cpp checkout c5023daf6   # once
 cd proj
@@ -40,7 +40,7 @@ nice cmake --build build -j8
 ```
 
 Without `-DCT_LLAMA_DIR` you get a build whose `devllm` only supports `--fake` (a canned generator). That is how
-`build-fake/` on gputy was made, and it is useful for protocol work without a model.
+`build-fake/` on the dev host was made, and it is useful for protocol work without a model.
 
 Host analyzer (Mac or Linux):
 
@@ -50,7 +50,7 @@ Host analyzer (Mac or Linux):
 
 Real-time scheduling on Linux: `rt_servo` asks for `SCHED_FIFO` 80. As an unprivileged user that is refused and it falls
 back to `SCHED_OTHER`, and says so in every log line. That is how the committed Linux numbers were taken. Don't change
-rtprio limits on gputy without asking Carter.
+rtprio limits on a shared host without asking its owner.
 
 ## Path B: QNX SDP 8.0 + QEMU (tested Dec 12, 2026)
 
@@ -82,7 +82,7 @@ What the script does: CMake with `-DCMAKE_TOOLCHAIN_FILE=cmake/qnx-x86_64.toolch
 ### 3. Build the runner image (once)
 
 ```sh
-docker build -t cartertech/qnx-qemu -f docker/Dockerfile.qemu docker   # ubuntu:24.04 + qemu-system-x86
+docker build -t qnx-qemu -f docker/Dockerfile.qemu docker   # ubuntu:24.04 + qemu-system-x86
 ```
 
 `docker/run-qemu.sh` builds it automatically if it is missing. The host needs `/dev/kvm`.
@@ -99,7 +99,8 @@ or our own image with the binaries and model baked in (`qnx/snippets/*.custom` a
 `devllm` at boot, fenced off cpu0 at priority 10):
 
 ```sh
-qnx/make-image.sh /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_0.gguf    # mkqnximage --type=qemu, cluster llm:0x7e (QNX_SMP=7)
+MODELS=/path/to/gguf-dir   # wherever your .gguf files live
+qnx/make-image.sh $MODELS/qwen2.5-0.5b-instruct-q4_0.gguf    # mkqnximage --type=qemu, cluster llm:0x7e (QNX_SMP=7)
 ```
 
 ### 5. Boot
@@ -121,7 +122,7 @@ QNX_CPUSET=8-11` with an image built with `QNX_SMP=4`.
 
 ```sh
 scp -P 2222 qnx/stage/bin/* root@127.0.0.1:/data/
-scp -P 2222 /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_0.gguf root@127.0.0.1:/dev/shmem/model.gguf   # /data is small
+scp -P 2222 $MODELS/qwen2.5-0.5b-instruct-q4_0.gguf root@127.0.0.1:/dev/shmem/model.gguf   # /data is small
 ssh -p 2222 root@127.0.0.1 /data/test_core        # first thing to run on QNX
 ```
 

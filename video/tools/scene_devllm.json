@@ -9,7 +9,7 @@
   "run": "test_core 2>&1 | tail -n 3"
  },
  {
-  "bg": "nice -n 15 devllm --model /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf --path $DEVLLM --threads 6 --avoid-cpu 11 --max-tokens 96"
+  "bg": "nice -n 15 devllm --model $MODELS/qwen2.5-0.5b-instruct-q4_k_m.gguf --path $DEVLLM --threads 6 --avoid-cpu 11 --max-tokens 96"
  },
  {
   "wait_for": "/tmp/ct-video.sock",

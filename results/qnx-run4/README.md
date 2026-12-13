@@ -1,6 +1,6 @@
 # qnx-run4: 16 streams with the container's CPU weight raised
 
-Dec 12, 2026, ~21:40 UTC, on gputy (Ryzen 9 3900X). The setup is the same as [`qnx-run3`](../qnx-run3/README.md), with one host change: `docker update --cpu-shares 262144 qnx-qemu`, which sets cgroup v2 `cpu.weight` 10000 instead of 100. `docker/run-qemu.sh` now sets this at start (`QNX_CPU_SHARES`). No root was needed.
+Dec 12, 2026, ~21:40 UTC, on the dev host (Ryzen 9 3900X). The setup is the same as [`qnx-run3`](../qnx-run3/README.md), with one host change: `docker update --cpu-shares 262144 qnx-qemu`, which sets cgroup v2 `cpu.weight` 10000 instead of 100. `docker/run-qemu.sh` now sets this at start (`QNX_CPU_SHARES`). No root was needed.
 
 ![servo wake latency, 16 LLM streams, weight fix](jitter.png)
 

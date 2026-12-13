@@ -12,7 +12,7 @@
 # Why: on a shared KVM host a vCPU thread is an ordinary Linux thread. If the
 # servo's vCPU shares host cores with QEMU's I/O thread, the other vCPUs or
 # other host work, it gets descheduled for milliseconds, which the QNX guest
-# can only see as late timer pulses. Measured on GPU TY (60 s, 1 kHz, 500 us
+# can only see as late timer pulses. Measured on the dev host (60 s, 1 kHz, 500 us
 # deadline): with the container merely cpuset to 8-11, 75-263 misses per
 # minute; with this pinning, 0-7. Uses `docker exec --privileged` because
 # taskset/renice on the container's root-owned threads need CAP_SYS_NICE.

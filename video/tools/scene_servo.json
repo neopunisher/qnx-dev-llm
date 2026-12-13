@@ -2,7 +2,7 @@
  {"comment": "Linux stand-in, NOT QNX. A: 1 kHz arm servo alone, 500 us deadline, pinned to cpu11"},
  {"run": "rt_servo --duration-s 8 --cpu 11 --label A_alone", "idle_cap": 3},
  {"pause": 1.0},
- {"bg": "nice -n 15 devllm --model /mnt/seagate/Code/models/small/qwen2.5-0.5b-instruct-q4_k_m.gguf --path $DEVLLM --threads 6 --avoid-cpu -1 --max-tokens 128"},
+ {"bg": "nice -n 15 devllm --model $MODELS/qwen2.5-0.5b-instruct-q4_k_m.gguf --path $DEVLLM --threads 6 --avoid-cpu -1 --max-tokens 128"},
  {"wait_for": "/tmp/ct-video.sock", "timeout": 90},
  {"bg": "bash -c 'while :; do nice -n 15 llmcat \"Describe inverse kinematics for a two-link arm briefly.\" >/dev/null 2>&1; done'"},
  {"pause": 0.3},

@@ -2,7 +2,7 @@
 
 ## linux-run2: Linux stand-in, Dec 10, 2026 (NOT QNX numbers)
 
-This run proves the **measurement method and tooling**, not the QNX claim. It ran on GPU TY (Ubuntu, Linux 7.0, Ryzen 9 3900X, 12 cores). The host was shared: load average was 6 before the run, with another tenant's python process at ~100% of one core.
+This run proves the **measurement method and tooling**, not the QNX claim. It ran on the dev host (Ubuntu, Linux 7.0, Ryzen 9 3900X, 12 cores). The host was shared: load average was 6 before the run, with another tenant's python process at ~100% of one core.
 
 - `rt_servo`: 1 kHz two-link arm servo, 500 µs deadline, pinned to cpu11, 60 s per scenario. It asked for `SCHED_FIFO` 80 and was **refused** (unprivileged user, `ulimit -r` = 0), so it ran **`SCHED_OTHER`**. Timer slack was set to 1 ns.
 - `devllm`: llama.cpp (commit c5023daf6, AVX2, CPU only), model qwen2.5-1.5b-instruct q4_k_m, 11 threads, `nice 10`. It was kept busy back-to-back by a `llmcat` loop, so it was generating ~100% of the time in B and C.
@@ -40,6 +40,6 @@ I am an operator assistant built into a robot arm controller, designed to assist
 [devllm] job 2: 24 tokens in 0.40s (60.4 tok/s)
 ```
 
-## QEMU/KVM in Docker on GPU TY, Dec 10
+## QEMU/KVM in Docker on the dev host, Dec 10
 
-The `cartertech/qnx-qemu` image (ubuntu:24.04 + qemu-system-x86 8.2.2) runs with `--device /dev/kvm`. `info kvm` reports `kvm support: enabled`, and a diskless VM reaches SeaBIOS/iPXE. QNX 8.0 itself booted and ran in this runner on Dec 12: see `qnx-run2/README.md`.
+The `qnx-qemu` image (ubuntu:24.04 + qemu-system-x86 8.2.2) runs with `--device /dev/kvm`. `info kvm` reports `kvm support: enabled`, and a diskless VM reaches SeaBIOS/iPXE. QNX 8.0 itself booted and ran in this runner on Dec 12: see `qnx-run2/README.md`.

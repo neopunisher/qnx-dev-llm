@@ -40,7 +40,7 @@ Never read Linux numbers over QNX shots.
 
 > "This is QNX 8.0 running a robot-arm servo a thousand times a second, and a large language model, on the same machine, at the same time."
 
-Capture (two terminals side by side, both `ssh gputy`, then into the guest; guest boot per `docs/RUNNING.md`):
+Capture (two terminals side by side, both `ssh <host>`, then into the guest; guest boot per `docs/RUNNING.md`):
 
 ```sh
 # left pane
@@ -135,7 +135,7 @@ The inset, if used, is `video/footage/linux-standin_rtstat-timelines-ABC.mp4` fr
 
 ### 8 · 2:25–2:40 · Honest numbers and close · [SCREEN – record any time] (title card)
 
-Card text: "QNX 8.0 · QEMU/KVM guest on a shared x86_64 Linux host · not certified hardware · source: github.com/CarterCole/&lt;repo&gt; (MIT)".
+Card text: "QNX 8.0 · QEMU/KVM guest on a shared x86_64 Linux host · not certified hardware · source: github.com/neopunisher/qnx-dev-llm (MIT)".
 
 > "These are QNX numbers inside a KVM guest on a shared Linux host, not bare metal. The code, build scripts and every log are open source. Built for the QNX Global Hackathon. Thanks for watching."
 

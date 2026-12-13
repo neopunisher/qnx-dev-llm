@@ -1,6 +1,6 @@
 # qnx-run2: QNX 8.0 guest, tuned host (the headline run)
 
-Dec 12, 2026, 16:44–17:00 UTC, on GPU TY (AMD Ryzen 9 3900X, 12 cores, Ubuntu, Linux 7.0).
+Dec 12, 2026, 16:44–17:00 UTC, on the dev host (AMD Ryzen 9 3900X, 12 cores, Ubuntu, Linux 7.0).
 
 ![servo wake latency with and without the LLM](jitter.png)
 

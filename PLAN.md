@@ -5,7 +5,7 @@ Written Thu Dec 10. That leaves five working days, and day 1 is blocked on getti
 
 ## 1. What the demo proves
 
-1. **llama.cpp runs natively on QNX 8.0** (x86_64, CPU inference, QEMU/KVM guest on GPU TY).
+1. **llama.cpp runs natively on QNX 8.0** (x86_64, CPU inference, QEMU/KVM guest on the dev host).
 2. **The model is a QNX resource manager.** `devllm` registers `/dev/llm` with `resmgr_attach()`. Any process, in any language, including a shell, can use it:
    ```sh
    echo "Is joint 2 tracking?" > /dev/llm ; cat /dev/llm     # shell
@@ -17,7 +17,7 @@ Written Thu Dec 10. That leaves five working days, and day 1 is blocked on getti
 
 ```mermaid
 flowchart LR
-  subgraph HOST["GPU TY (Ubuntu, Ryzen 3900X, /dev/kvm)"]
+  subgraph HOST["the dev host (Ubuntu, Ryzen 3900X, /dev/kvm)"]
     DOCKER["docker: ubuntu:24.04 + qemu-system-x86<br/>docker/run-qemu.sh"]
     RTSTAT["rtstat (Rust)<br/>CSV to report and SVG"]
   end
@@ -68,13 +68,13 @@ How the code is split up, so that most of it can be built and tested before the 
 | # | When | Milestone | Done when |
 |---|---|---|---|
 | M0 | Thu Dec 10 (done) | Linux stand-in, measurement method, docs, QNX build/boot files written | `test_core` passes; `scripts/linux-demo.sh` produces A/B/C results; `rtstat` renders SVGs (see `results/README.md`) |
-| **B1** | **Thu Dec 10, by end of day (hard limit Fri Dec 11, 10:00 AM)** | **Carter: myQNX account, QNX Everywhere license, QNX Software Center, SDP 8.0 and the QEMU quick-start package installed on GPU TY** | `source ~/qnx800/qnxsdp-env.sh && qcc -V` works |
-| M1 | Fri Dec 11, AM | QNX 8.0 boots under KVM on GPU TY (QSTI QEMU image first, `mkqnximage` second) via `docker/run-qemu.sh`; ssh into the guest | `uname -a` on QNX over ssh |
+| **B1** | **Thu Dec 10, by end of day (hard limit Fri Dec 11, 10:00 AM)** | **Carter: myQNX account, QNX Everywhere license, QNX Software Center, SDP 8.0 and the QEMU quick-start package installed on the dev host** | `source ~/qnx800/qnxsdp-env.sh && qcc -V` works |
+| M1 | Fri Dec 11, AM | QNX 8.0 boots under KVM on the dev host (QSTI QEMU image first, `mkqnximage` second) via `docker/run-qemu.sh`; ssh into the guest | `uname -a` on QNX over ssh |
 | M2 | Fri Dec 11, PM | Our C code cross-compiles; `platform_qnx.c` fixed up; `test_core` and `rt_servo` run on QNX | servo alone in the guest: miss count and max latency recorded |
 | M3 | Sat Dec 12 | llama.cpp cross-compiles for QNX (patches in `qnx/patches/`); `devllm` serves `/dev/llm` via resmgr; `llmcat` and `echo`/`cat` work | answer from qwen2.5-0.5b read from `/dev/llm` on QNX |
 | M4 | Sun Dec 13 | Measurement campaign in the guest: A (servo alone), B (LLM fenced), C (LLM on all cores, priority only), 5+ min each; `rtstat` reports and SVGs | table plus plots committed under `results/qnx-*` |
 | **D** | **Sun Dec 13, 6 PM** | **Go/no-go on scope** (see fallbacks) | |
-| M5 | Mon Dec 14 | README for judges (build/run instructions: QNX 8.0, QEMU x86_64, qcc/gcc_ntox86_64), new public GitHub repo under CarterCole with MIT license, video recorded and edited (< 3 min), uploaded to YouTube as public | all submission fields drafted on Devpost |
+| M5 | Mon Dec 14 | README for judges (build/run instructions: QNX 8.0, QEMU x86_64, qcc/gcc_ntox86_64), new public GitHub repo under neopunisher with MIT license, video recorded and edited (< 3 min), uploaded to YouTube as public | all submission fields drafted on Devpost |
 | M6 | **Tue Dec 15, by 10:00 AM** | Submit (three hours of buffer before 1 PM CT) | Devpost shows "submitted" |
 
 Stretch goals, only if M4 is done by Sunday noon: deferred-reply `io_read` (`_RESMGR_NOREPLY` + `MsgReply` from the generator) instead of a blocked pool thread per reader; `io_notify` so `select()`/`ionotify()` work on `/dev/llm`; a QNX-native port of `rtstat`; aps (adaptive partitioning) budgets for the LLM partition.
@@ -83,10 +83,10 @@ Stretch goals, only if M4 is done by Sunday noon: deferred-reply `io_read` (`_RE
 
 | # | Risk | Likelihood / impact | Mitigation |
 |---|---|---|---|
-| R1 | **SDP access is delayed.** The license can take up to an hour to show up, the installer may not support GPU TY's Ubuntu release (kernel 7.0; the QSTI QEMU docs list Ubuntu 22.04/24.04 hosts), or the download is large. | Medium / fatal: the rules need it "genuinely builds for or runs on QNX 8.0" and the video must show it running on the target | Do it today. If the host OS is rejected, install the SDP inside an `ubuntu:24.04` container on GPU TY with `~/qnx800` bind-mounted. Ask on the QNX Discord (official support channel) early. |
+| R1 | **SDP access is delayed.** The license can take up to an hour to show up, the installer may not support the host's Ubuntu release (kernel 7.0; the QSTI QEMU docs list Ubuntu 22.04/24.04 hosts), or the download is large. | Medium / fatal: the rules need it "genuinely builds for or runs on QNX 8.0" and the video must show it running on the target | Do it today. If the host OS is rejected, install the SDP inside an `ubuntu:24.04` container on the dev host with `~/qnx800` bind-mounted. Ask on the QNX Discord (official support channel) early. |
 | R2 | **llama.cpp fails to build on QNX** (missing libc functions, `<sys/prctl.h>`, `std::filesystem` or threading differences). | Medium / high | Upstream ggml already guards Linux-only code with `__gnu_linux__`. Prior art: `github.com/qnx-ports` has a `llama.cpp` fork with a `qnx-8.0` branch (seen Dec 10, last pushed Aug 2026). Check its diff and the QNX ports dashboard before patching anything ourselves. Keep patches small, in `qnx/patches/`. Fallback: ship the demo with `devllm --fake` plus CPU-burner threads only if M3 slips past Sunday, and say so plainly. |
 | R3 | **QNX API details in the untested files** (`resmgr_msgget` offset semantics, `iofunc_*_verify` prototypes with a custom OCB, `SIGEV_PULSE_INIT` priority, `getopt_long` availability). | High / low | They're small and isolated in `platform_qnx.c` and `frontend_resmgr.c`. Fix them against the SDP headers on M2/M3. A deferred-reply variant is a stretch goal, not a dependency. |
-| R4 | **The virtualization layer causes latency.** GPU TY is a shared host and the QEMU vCPU threads are normal Linux threads. The Linux runs (see `results/`) show multi-millisecond host stalls even at idle. A stalled vCPU looks like a deadline miss inside QNX, and QNX can't prevent it. | High / high for the headline claim | (1) Pin the container to dedicated host cores (`docker run --cpuset-cpus`) and keep other load off them during runs. (2) Measure the servo alone (case A) first. Any misses there come from the host, and the claim becomes "the LLM adds zero misses" (B and C compared with A), which is still the point. (3) If Carter agrees, run the vCPU threads `SCHED_FIFO` on the host: needs a docker `--cap-add SYS_NICE` or an rtprio limit change, which is Carter's call on his own host. (4) Report honestly in the video: guest numbers on a shared KVM host, not bare metal. (5) If Carter has a Raspberry Pi 5, QNX publishes a Pi 5 quick-start image; the same code would run on real hardware. |
+| R4 | **The virtualization layer causes latency.** The dev host is a shared host and the QEMU vCPU threads are normal Linux threads. The Linux runs (see `results/`) show multi-millisecond host stalls even at idle. A stalled vCPU looks like a deadline miss inside QNX, and QNX can't prevent it. | High / high for the headline claim | (1) Pin the container to dedicated host cores (`docker run --cpuset-cpus`) and keep other load off them during runs. (2) Measure the servo alone (case A) first. Any misses there come from the host, and the claim becomes "the LLM adds zero misses" (B and C compared with A), which is still the point. (3) If Carter agrees, run the vCPU threads `SCHED_FIFO` on the host: needs a docker `--cap-add SYS_NICE` or an rtprio limit change, which is Carter's call on his own host. (4) Report honestly in the video: guest numbers on a shared KVM host, not bare metal. (5) If Carter has a Raspberry Pi 5, QNX publishes a Pi 5 quick-start image; the same code would run on real hardware. |
 | R5 | **Guest is too slow for a pleasant demo.** | Low / medium | Use qwen2.5-0.5b-instruct q4_k_m (470 MB): on the host it generated ~44 tok/s with 8 threads. Expect a fraction of that on 3 vCPUs, which is still readable on video. |
 | R6 | **Model file does not fit the image's system partition.** | Medium / low | Copy it to `/data` over ssh after boot instead of baking it in (`scp -P 2222`). |
 | R7 | **Video shows Linux, not QNX.** | Must not happen | Every on-screen run in the video comes from the QNX guest (`uname -a` on screen). Linux numbers only appear, labelled, as the "how we measure" slide. |
@@ -103,9 +103,9 @@ Stretch goals, only if M4 is done by Sunday noon: deferred-reply `io_read` (`_RE
 
 ## 6. Blocking steps for Carter (cannot be automated here)
 
-1. **Today, Dec 10:** create or log in to a myQNX account, request the free **QNX Everywhere** non-commercial license (https://qnx.software/en/developers/get-started/qnx-everywhere), accept it in License Manager, and install **QNX Software Center**, then **QNX SDP 8.0** and the **`com.qnx.qnx800.quickstart.qemu`** package on GPU TY (default `~/qnx800`). Allow up to an hour for the license to appear.
+1. **Today, Dec 10:** create or log in to a myQNX account, request the free **QNX Everywhere** non-commercial license (https://qnx.software/en/developers/get-started/qnx-everywhere), accept it in License Manager, and install **QNX Software Center**, then **QNX SDP 8.0** and the **`com.qnx.qnx800.quickstart.qemu`** package on the dev host (default `~/qnx800`). Allow up to an hour for the license to appear.
 2. **Today, Dec 10:** join the hackathon on Devpost (qnx.devpost.com) if not already registered (Carter's account; not done by Claude).
-3. **By Mon Dec 14:** create the public GitHub repo under CarterCole (new repo, MIT license visible in About), push, record the video, upload it to YouTube as public.
+3. **By Mon Dec 14:** create the public GitHub repo under neopunisher (new repo, MIT license visible in About), push, record the video, upload it to YouTube as public.
 4. **By Tue Dec 15, 10:00 AM CT:** submit on Devpost (category: Robotics & Medical; see `SUBMISSION.md`).
 
 ## Plan B
