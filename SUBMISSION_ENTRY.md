@@ -1,7 +1,7 @@
 # Devpost entry text: /dev/llm
 
 Paste-ready text for the Devpost form. Numbers come from the **QNX 8.0** run in `results/qnx-run4/` (Dec 12, 2026).
-Linux numbers appear only where they are labelled as Linux. Only `[[REPO NAME]]` and `[[YOUTUBE URL]]` are left to fill.
+Linux numbers appear only where they are labelled as Linux. Only `[[YOUTUBE URL]]` is left to fill.
 
 ---
 
@@ -168,7 +168,7 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 
 ## Links
 
-- Code (public, MIT): https://github.com/CarterCole/[[REPO NAME]]
+- Code (public, MIT): https://github.com/neopunisher/qnx-dev-llm
 - Demo video (YouTube, public, under 3 minutes): [[YOUTUBE URL]]
 - Project page (optional, only if Carter hosts `site/`): [[SITE URL or remove]]
 - Upstream llama.cpp: https://github.com/ggml-org/llama.cpp (cloned at build time, not vendored)
@@ -192,12 +192,12 @@ Linux with `SCHED_FIFO` or PREEMPT_RT, which we did not test.
 Before pasting any of this into Devpost:
 
 - [x] SDP 8.0 installed; the project built with `qcc` and ran in the QNX 8.0 guest (Dec 12).
-- [ ] Fill `[[REPO NAME]]` and `[[YOUTUBE URL]]`; search the text for `[[` before submitting.
+- [ ] Fill `[[YOUTUBE URL]]`; search the text for `[[` before submitting.
 - [x] Headline numbers (0 / 5 / 49 late, 169 tok/s aggregate) match `results/qnx-run4`. Per-stream speed is stated
       separately (about 60 tok/s alone, about 10 tok/s each with 16 at once). C is reported with its tail.
 - [x] llama.cpp needed no patches. `devllm --fake` was not used in any QNX result. Keep it out of the video too, or say so.
-- [ ] Repo name chosen, a **new** public repo created under CarterCole (not a fork), MIT license visible in the About
-      section, README build/run instructions name QNX 8.0, the QEMU x86_64 target and the SDP toolchain.
+- [x] Public repo created and pushed: https://github.com/neopunisher/qnx-dev-llm (not a fork, MIT license detected by GitHub).
+      README build/run instructions name QNX 8.0, the QEMU x86_64 target and the SDP toolchain.
 - [ ] Video under 3:00, **public** on YouTube, shows the QNX guest (`uname -a` on screen), no music with unclear rights,
       no logos. Any Linux stand-in clip used is short and keeps its "LINUX STAND-IN – NOT QNX" banner.
 - [ ] Category: Robotics & Medical.
